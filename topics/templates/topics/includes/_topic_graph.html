@@ -1,0 +1,54 @@
+{% load i18n %}
+
+<hr style="margin: 40px 0;">
+
+<section>
+    <h3 style="margin-bottom: 5px;">🕸️ {% trans "議題知識圖譜 (The Web of Truth)" %}</h3>
+    <div id="graph-container"></div>
+    
+    <div style="text-align: center; margin-top: 10px; font-size: 0.85em; color: #666;">
+        <span style="display: inline-block; width: 12px; height: 12px; background: #00529B; margin-right: 5px; border-radius: 2px;"></span>{% trans "當前議題" %}
+        <span style="display: inline-block; width: 12px; height: 12px; background: #2ecc71; margin-left: 15px; margin-right: 5px; border-radius: 10px;"></span>{% trans "支持" %}
+        <span style="display: inline-block; width: 12px; height: 12px; background: #e74c3c; margin-left: 15px; margin-right: 5px; border-radius: 10px;"></span>{% trans "反對" %}
+        <span style="display: inline-block; width: 12px; height: 12px; background: #cccccc; margin-left: 15px; margin-right: 5px; border-radius: 10px;"></span>{% trans "延伸/被引用" %}
+        <span style="display: inline-block; width: 12px; height: 12px; background: rgba(0,0,0,0.15); border: 1px solid rgba(0,0,0,0.3); margin-left: 15px; margin-right: 5px; border-radius: 10px;"></span>{% trans "違規/凍結 (半透明)" %}
+        {% if wormhole_data %}
+        <span style="display: inline-block; width: 12px; height: 12px; background: linear-gradient(135deg, #667eea, #764ba2); margin-left: 15px; margin-right: 5px; border-radius: 10px;"></span>{% trans "跨語言共鳴" %}
+        {% endif %}
+        <div style="margin-top: 8px; color: #888; font-size: 0.9em;">
+            <small>💡 {% trans "提示：圓點大小代表話題獲讚數，游標懸停可查看完整標題，點擊即可穿越至該話題宇宙。" %}</small>
+        </div>
+    </div>
+
+    <!-- ✅ 圖譜所需的獨立腳本 -->
+    <script type="text/javascript" src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+    <script type="text/javascript">
+        var rawNodes = {{ graph_nodes_json|safe }};
+        var rawEdges = {{ graph_edges_json|safe }};
+        var nodes = new vis.DataSet(rawNodes);
+        var edges = new vis.DataSet(rawEdges);
+        var container = document.getElementById('graph-container');
+        var data = { nodes: nodes, edges: edges };
+        
+        var options = {
+            nodes: { 
+                font: { size: 14, face: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' }, 
+                borderWidth: 0, 
+                shadow: true
+            },
+            edges: { smooth: { type: 'continuous' } },
+            physics: { 
+                barnesHut: { gravitationalConstant: -4000, centralGravity: 0.4, springLength: 150, springConstant: 0.04, damping: 0.09 },
+                stabilization: { iterations: 200 }
+            },
+            interaction: { hover: true, zoomView: true, tooltipDelay: 100 }
+        };
+        var network = new vis.Network(container, data, options);
+        
+        network.on("click", function (params) {
+            if (params.nodes.length > 0 && params.nodes[0] !== {{ topic.id }}) {
+                window.location.href = "/topic/" + params.nodes[0] + "/";
+            }
+        });
+    </script>
+</section>

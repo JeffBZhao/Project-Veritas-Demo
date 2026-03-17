@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}{% trans "註冊" %} - Veritas{% endblock %}
+{% block main_style %}style="max-width: 600px; margin-top: 50px;"{% endblock %}
+
+{% block content %}
+    <article>
+        <!-- ✅ 將 Emoji 移到 trans 標籤外 -->
+        <header><h1>📝 {% trans "創建新賬號" %}</h1></header>
+        <form method="post">
+            {% csrf_token %}
+            {% for field in form %}
+                <label>
+                    {{ field.label }}
+                    {{ field }}
+                    {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                    {% for error in field.errors %}<small style="color: red;">{{ error }}</small>{% endfor %}
+                </label>
+            {% endfor %}
+            <!-- ✅ 確保沒有 Emoji 干擾 -->
+            <button type="submit">{% trans "註冊並登錄" %}</button>
+        </form>
+        <footer>
+            <!-- ✅ 確保標點符號不干擾翻譯 -->
+            {% trans "已有賬號？" %} <a href="{% url 'login' %}">{% trans "去登錄" %}</a>
+        </footer>
+    </article>
+{% endblock %}

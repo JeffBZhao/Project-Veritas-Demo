@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+{% load i18n notif_tags %}
+
+{% block title %}{% trans "通知中心" %} - Veritas{% endblock %}
+{% block main_style %}style="max-width: 800px;"{% endblock %}
+
+{% block extra_css %}
+    .notif-card { padding: 15px; border-radius: 6px; margin-bottom: 15px; background: #f8f9fa; border: 1px solid #eee; transition: background 0.3s; }
+    .unread { border-left: 4px solid #f39c12; background: #fffdf5; box-shadow: 0 2px 8px rgba(243, 156, 18, 0.15); }
+    
+    /* 標籤頁導航樣式 */
+    .tabs-nav { display: flex; justify-content: center; gap: 15px; margin-bottom: 30px; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+    .tab-btn { background: none; border: none; font-size: 1.1em; color: #777; cursor: pointer; padding: 5px 15px; font-weight: bold; border-radius: 4px; transition: all 0.3s; }
+    .tab-btn:hover { background-color: #f0f0f0; }
+    .tab-btn.active { color: #00529B; background-color: #e8f4fd; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; animation: fadeIn 0.3s ease-in-out; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    
+    /* 空狀態提示 */
+    .empty-state { text-align: center; color: #999; padding: 40px; background: #fafafa; border-radius: 8px; border: 1px dashed #ccc; display: none; }
+{% endblock %}
+
+{% block content %}
+    <h2 style="text-align: center; margin-bottom: 5px;">🔔 {% trans "我的通知" %}</h2>
+    <p style="text-align: center; color: #666;"><small>{% trans "這裡記錄了您的社交互動與系統/法庭裁決的結果。" %}</small></p>
+
+    <!-- 導航按鈕 -->
+    <nav class="tabs-nav">
+        <button class="tab-btn active" onclick="switchTab('tab-social', this)">💬 {% trans "社交互動" %}</button>
+        <button class="tab-btn" onclick="switchTab('tab-system', this)">⚖️ {% trans "系統與司法" %}</button>
+    </nav>
+
+    <!-- 💬 社交互動分頁 -->
+    <div id="tab-social" class="tab-content active">
+        {% for n in notifs %}
+            {% if n.category == 'SOCIAL' %}
+                <div class="notif-card {% if not n.is_read %}unread{% endif %}">
+                    <small style="color: #777;"><time class="local-time" datetime="{{ n.created_at|date:'c' }}">{{ n.created_at|date:"Y-m-d H:i" }} (UTC)</time></small>
+                    <p style="margin-bottom: 0; margin-top: 5px; font-weight: 500;">{{ n.message|trans_notif }}</p>
+                </div>
+            {% endif %}
+        {% endfor %}
+        <div class="empty-state">{% trans "暫無社交互動通知。" %}</div>
+    </div>
+
+    <!-- ⚖️ 系統司法分頁 -->
+    <div id="tab-system" class="tab-content">
+        {% for n in notifs %}
+            {% if n.category == 'SYSTEM' %}
+                <div class="notif-card {% if not n.is_read %}unread{% endif %}">
+                    <small style="color: #777;"><time class="local-time" datetime="{{ n.created_at|date:'c' }}">{{ n.created_at|date:"Y-m-d H:i" }} (UTC)</time></small>
+                    <p style="margin-bottom: 0; margin-top: 5px; font-weight: 500;">{{ n.message|trans_notif }}</p>
+                </div>
+            {% endif %}
+        {% endfor %}
+        <div class="empty-state">{% trans "暫無系統或司法通知。" %}</div>
+    </div>
+
+    <script>
+        function switchTab(tabId, btnElement) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            btnElement.classList.add('active');
+        }
+
+        // 自動檢查並顯示空狀態
+        document.addEventListener('DOMContentLoaded', function() {
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                const cards = tab.querySelectorAll('.notif-card');
+                if (cards.length === 0) {
+                    tab.querySelector('.empty-state').style.display = 'block';
+                }
+            });
+        });
+    </script>
+{% endblock %}

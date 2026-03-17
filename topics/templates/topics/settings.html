@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}{% trans "個人設置" %} - Veritas{% endblock %}
+
+{% block main_style %}style="max-width: 600px; margin-top: 50px;"{% endblock %}
+
+{% block content %}
+    <article>
+        <header>
+            <h2 style="margin-bottom: 0;">⚙️ {% trans "個人設置" %}</h2>
+            <p style="color: #666; font-size: 0.9em; margin-bottom: 0;">{% trans "自定義您在 Veritas 的公開身份" %}</p>
+        </header>
+
+        {% if not can_change_name %}
+            <div style="background-color: #fff3cd; color: #856404; padding: 15px; border-radius: 4px; margin-bottom: 20px; border-left: 4px solid #ffc107;">
+                <strong>⏳ {% trans "改名冷卻中：" %}</strong> {% trans "為保證社區發言追溯的嚴肅性，限制每 30 天僅可修改一次暱稱。" %}<br>
+                {% blocktrans %}您還需要等待 <strong>{{ days_left }}</strong> 天才能再次修改。{% endblocktrans %}
+            </div>
+        {% else %}
+            <div style="background-color: #e8f4fd; color: #2980b9; padding: 15px; border-radius: 4px; margin-bottom: 20px; border-left: 4px solid #3498db;">
+                <strong>💡 {% trans "社區提示：" %}</strong> {% trans "修改暱稱後，您之前的名字將會永久展示在您的「曾用名」檔案中，無法隱藏。請謹慎操作。" %}
+            </div>
+        {% endif %}
+
+        <form method="post">
+            {% csrf_token %}
+            
+            <label>
+                <strong>{% trans "匿名顯示 ID (暱稱)" %}</strong>
+                {% if not can_change_name %}
+                    <input type="text" name="display_id" value="{{ form.display_id.value }}" readonly style="background-color: #eee; color: #888; cursor: not-allowed;">
+                {% else %}
+                    {{ form.display_id }}
+                {% endif %}
+            </label>
+
+            <hr style="margin: 30px 0;">
+            <div style="text-align: right;">
+                <a href="{% url 'profile' %}" role="button" class="secondary outline" style="margin-right: 10px;">{% trans "取消" %}</a>
+                {% if can_change_name %}
+                    <button type="submit" style="width: auto;">{% trans "保存設置" %}</button>
+                {% else %}
+                    <button type="submit" style="width: auto;" disabled>{% trans "保存設置" %}</button>
+                {% endif %}
+            </div>
+        </form>
+    </article>
+{% endblock %}

@@ -1,0 +1,49 @@
+--- Python 相關 ---
+
+pycache/
+*.py[cod]
+*$py.class
+.Python
+env/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+--- 虛擬環境 (截圖中的 .venv) ---
+
+.venv/
+venv/
+ENV/
+
+--- Django 相關 ---
+
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+staticfiles/
+media/
+
+--- 敏感環境變數 ---
+
+.env
+
+--- 操作系統/編輯器相關 ---
+
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*.bak

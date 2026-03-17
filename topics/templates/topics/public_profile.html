@@ -1,0 +1,107 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}{{ target.display_id }} {% trans "的公開檔案" %} - Veritas{% endblock %}
+
+{% block main_style %}style="max-width: 700px; margin-top: 30px;"{% endblock %}
+
+{% block extra_css %}
+    .profile-header { text-align: center; padding: 40px 20px; background: #f8f9fa; border-radius: 8px; border: 1px solid #eee; margin-bottom: 30px; }
+    .rep-score { font-size: 3em; font-weight: bold; }
+    .rep-high { color: #27ae60; }
+    .rep-mid { color: #f39c12; }
+    .rep-low { color: #c0392b; }
+    
+    .log-card { background: #fffdf5; border-left: 4px solid #c0392b; padding: 15px; margin-bottom: 15px; border-radius: 4px; box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
+    .log-amount { color: #c0392b; font-weight: bold; font-size: 1.2em; float: right; }
+    .log-date { color: #888; font-size: 0.85em; }
+    .log-reason { margin-top: 5px; font-weight: 500; color: #333; }
+    
+    /* ✅ 新增曾用名標籤樣式 */
+    .name-history { margin-bottom: 20px; font-size: 0.85em; color: #7f8c8d; background: #fffdf5; padding: 8px 15px; border-radius: 4px; display: inline-block; border: 1px dashed #e67e22; }
+{% endblock %}
+
+{% block content %}
+    <a href="javascript:history.back()" style="display: inline-block; margin-bottom: 20px; text-decoration: none;">← {% trans "返回" %}</a>
+
+    <div class="profile-header">
+        <h2 style="margin-bottom: 5px;">{{ target.display_id }}</h2>
+        <!-- ✅ 加入了「註冊於」的顯示 -->
+        <p style="color: #666; font-size: 0.9em; margin-bottom: 20px;">Veritas {% trans "公民檔案" %} | {% trans "註冊於:" %} {{ target.user.date_joined|date:"Y-m-d" }}</p>
+        
+        <!-- ✅ 在這里優雅地插入曾用名 -->
+        {% if name_history %}
+            <div class="name-history">
+                <strong style="color: #d35400;">{% trans "曾用名:" %} </strong>
+                {% for h in name_history %}
+                    <span style="margin-right: 5px; text-decoration: line-through;">{{ h.old_name }}</span>
+                {% endfor %}
+            </div>
+        {% endif %}
+        
+        <div class="rep-score {% if target.reputation >= 60 %}rep-high{% elif target.reputation >= 40 %}rep-mid{% else %}rep-low{% endif %}">
+            {{ target.reputation|floatformat:1 }}
+        </div>
+        <small style="color: #888;">{% trans "當前社區信譽分" %}</small>
+        
+        <div class="grid" style="margin-top: 30px; gap: 10px;">
+            <div style="background: white; padding: 15px; border-radius: 8px; border: 1px solid #eee;">
+                <strong style="font-size: 1.5em; color: #2c3e50;">{{ stats.total_topics }}</strong><br>
+                <small style="color: #666;">{% trans "累計發表議題/論據" %}</small>
+            </div>
+            <div style="background: white; padding: 15px; border-radius: 8px; border: 1px solid #eee;">
+                <strong style="font-size: 1.5em; color: #c0392b;">{{ stats.disproven_topics }}</strong><br>
+                <small style="color: #666;">{% trans "被法庭判定違規次數" %}</small>
+            </div>
+        </div>
+    </div>
+
+    <h3>📜 {% trans "公開處罰記錄" %} (Penalty Ledger)</h3>
+    <p style="color: #666; font-size: 0.9em;">
+        {% blocktrans %}基於隱私保護原則，此處僅展示因擾亂社區秩序、惡意舉報或發表違規內容而產生的<strong>信用扣分記錄</strong>。點讚與加分記錄不予公開。{% endblocktrans %}
+    </p>
+
+    <!-- ✅ 判斷邏輯修復：兼顧歷史遺留數據 -->
+    {% if penalty_logs %}
+        <div style="margin-top: 20px;">
+            {% for log in penalty_logs %}
+                <div class="log-card">
+                    <span class="log-amount">{{ log.amount }} {% trans "分" %}</span>
+                    <!-- ✅ 替換為本地時間轉換標籤 -->
+                    <div class="log-date">
+                        <time class="local-time" datetime="{{ log.created_at|date:'c' }}">{{ log.created_at|date:"Y-m-d H:i" }} (UTC)</time>
+                    </div>
+                    <!-- ✅ 暴力精準攔截：將資料庫的中文轉換為明確的翻譯標籤 -->
+                    <div class="log-reason">
+                        {% if log.reason == "惡意提請動議，干擾社區秩序" %}
+                            {% trans "惡意提請動議，干擾社區秩序" %}
+                        {% elif log.reason == "支持的觀點被法庭判定違規 (連坐)" %}
+                            {% trans "支持的觀點被法庭判定違規 (連坐)" %}
+                        {% elif log.reason == "發布的議題觸發大量爭議動議，被強制熔斷" %}
+                            {% trans "發布的議題觸發大量爭議動議，被強制熔斷" %}
+                        {% elif log.reason == "⚖️ 法庭終審裁定違規，申訴駁回 (實際 -10 扣分已在觸發熔斷時執行)" %}
+                            {% trans "⚖️ 法庭終審裁定違規，申訴駁回 (實際 -10 扣分已在觸發熔斷時執行)" %}
+                        {% else %}
+                            {{ log.reason }}
+                        {% endif %}
+                    </div>
+                    {% if log.topic_id %}
+                        <div style="margin-top: 8px;">
+                            <a href="{% url 'topic_detail' log.topic_id %}" style="font-size: 0.85em; text-decoration: none;">🔗 {% trans "點此查看關聯案件詳情" %}</a>
+                        </div>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    {% elif stats.disproven_topics > 0 or target.reputation < 50 %}
+        <!-- 如果分數掉了，但沒日誌，說明是早期創建的數據 -->
+        <div style="text-align: center; padding: 40px; background: #fffdf5; border: 1px dashed #f39c12; border-radius: 8px; color: #d35400; font-weight: bold; margin-top: 20px;">
+            ⚠️ {% trans "該公民有歷史違規記錄或信譽受損，但由於發生在檔案系統升級前，具體案底已無法追溯。" %}
+        </div>
+    {% else %}
+        <div style="text-align: center; padding: 40px; background: #f0fdf4; border: 1px dashed #27ae60; border-radius: 8px; color: #27ae60; font-weight: bold; margin-top: 20px;">
+            🎉 {% trans "記錄良好！該公民目前沒有任何違規扣分案底。" %}
+        </div>
+    {% endif %}
+
+{% endblock %}

@@ -1,0 +1,475 @@
+from django.shortcuts import render, get_object_or_404, redirect
+from django.http import HttpResponseRedirect
+from django.db.models import Sum, Count, F, Q
+from django.db.models.functions import Coalesce
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
+from django.core.paginator import Paginator
+from django.utils.translation import gettext as _
+import json
+
+from topics.models import Topic, Relation, VoteRecord, JuryTrial, Tag, WormholeLink
+from topics.forms import ArgumentForm
+from topics.ai_utils import get_embedding, find_similar_topics, analyze_content
+from .users import get_and_refresh_profile, get_base_context
+
+# ✅ 設定每日 AI 診斷配額
+AI_LIMIT_PER_DAY = 10
+
+def index(request):
+    current_lang = request.LANGUAGE_CODE
+    
+    base_topics = Topic.objects.filter(language=current_lang, status__in=['ACTIVE', 'FROZEN']).annotate(
+        args_support=Coalesce(Sum('incoming_links__source__upvotes', filter=Q(incoming_links__relation_type='SUPPORT')), 0),
+        args_oppose=Coalesce(Sum('incoming_links__source__upvotes', filter=Q(incoming_links__relation_type='OPPOSE')), 0),
+        heat_score=F('args_support') + F('args_oppose')
+    ).order_by('-heat_score', '-created_at')
+
+    hot_paginator = Paginator(base_topics, 10) 
+    hot_page_number = request.GET.get('hot_page', 1)
+    hot_topics_page = hot_paginator.get_page(hot_page_number)
+
+    hot_topics = []
+    for topic in hot_topics_page:
+        topic.top_support = topic.incoming_links.filter(relation_type='SUPPORT').order_by('-source__upvotes').first()
+        if topic.top_support: topic.top_support = topic.top_support.source
+        topic.top_oppose = topic.incoming_links.filter(relation_type='OPPOSE').order_by('-source__upvotes').first()
+        if topic.top_oppose: topic.top_oppose = topic.top_oppose.source
+        hot_topics.append(topic)
+
+    new_topics_raw = Topic.objects.filter(language=current_lang).order_by('-created_at')
+    new_paginator = Paginator(new_topics_raw, 15)
+    new_page_number = request.GET.get('new_page', 1)
+    new_topics_page = new_paginator.get_page(new_page_number)
+
+    from topics.models import UserProfile
+    top_users = UserProfile.objects.all().order_by('-reputation')[:10]
+    active_tab = request.GET.get('tab', 'hot')
+    
+    popular_tags = Tag.objects.filter(language=current_lang).annotate(
+        num_topics=Count('topics', filter=Q(topics__status__in=['ACTIVE', 'FROZEN']))
+    ).filter(num_topics__gt=0).order_by('-num_topics')[:12]
+
+    context = get_base_context(request)
+    context.update({
+        'hot_topics': hot_topics,
+        'hot_topics_page': hot_topics_page, 
+        'new_topics_page': new_topics_page,
+        'top_users': top_users,
+        'active_tab': active_tab,
+        'popular_tags': popular_tags,
+        'slogan': "Make the World Make Sense Again"
+    })
+    return render(request, 'topics/index.html', context)
+
+def search(request):
+    query = request.GET.get('q')
+    current_lang = request.LANGUAGE_CODE
+    results = Topic.objects.filter(language=current_lang, title__icontains=query, status='ACTIVE').annotate(reply_count=Count('incoming_links')).order_by('-reply_count') if query else []
+    context = get_base_context(request)
+    context.update({'query': query, 'results': results, 'count': len(results)})
+    return render(request, 'topics/search_result.html', context)
+
+def tag_feed(request, tag_name):
+    current_lang = request.LANGUAGE_CODE
+    tag = get_object_or_404(Tag, name=tag_name, language=current_lang)
+    sort_by = request.GET.get('sort', 'heat')
+    
+    base_topics = Topic.objects.filter(tags=tag, status__in=['ACTIVE', 'FROZEN'])
+    
+    if sort_by == 'date':
+        base_topics = base_topics.order_by('-created_at')
+    else:
+        base_topics = base_topics.annotate(
+            args_support=Coalesce(Sum('incoming_links__source__upvotes', filter=Q(incoming_links__relation_type='SUPPORT')), 0),
+            args_oppose=Coalesce(Sum('incoming_links__source__upvotes', filter=Q(incoming_links__relation_type='OPPOSE')), 0),
+            heat_score=F('args_support') + F('args_oppose')
+        ).order_by('-heat_score', '-created_at')
+
+    paginator = Paginator(base_topics, 15)
+    page_number = request.GET.get('page', 1)
+    topics_page = paginator.get_page(page_number)
+
+    context = get_base_context(request)
+    context.update({
+        'tag': tag,
+        'topics_page': topics_page,
+        'sort_by': sort_by
+    })
+    return render(request, 'topics/tag_feed.html', context)
+
+def topic_detail(request, topic_id):
+    topic = get_object_or_404(Topic, pk=topic_id)
+    ai_context = {}
+    current_lang = request.LANGUAGE_CODE
+
+    if request.method == 'POST':
+        if not request.user.is_authenticated: return redirect('login')
+        if topic.status == 'ARGUMENT':
+            messages.error(request, _("⚠️ 此觀點目前僅作為論據存在。請先花費 3 AP 點擊「升級為獨立議題」展開討論！"))
+            return redirect('topic_detail', topic_id=topic.id)
+            
+        form = ArgumentForm(request.POST)
+        if form.is_valid():
+            profile = get_and_refresh_profile(request.user)
+            stance = form.cleaned_data['stance']
+            content = form.cleaned_data['content']
+            source_url = form.cleaned_data['source_url'] or ''
+            evidence_level = int(form.cleaned_data.get('evidence_level', 0))
+            
+            if not source_url.strip(): evidence_level = 0
+            
+            force_submit = request.POST.get('force_submit') == 'true'
+            cost = 5 if stance == 'EXTENSION' else 2
+            
+            if profile.daily_ap < cost:
+                messages.error(request, _("⚠️ 精力值不足！發表此觀點需要 {} AP。").format(cost))
+                return redirect('topic_detail', topic_id=topic.id)
+
+            # ✅ AI 診斷配額檢查
+            if not force_submit:
+                if profile.daily_ai_count >= AI_LIMIT_PER_DAY:
+                    messages.error(request, _("❌ 您今日的 AI 智能診斷配額已用完 ({}/{} )。請明日再來。").format(AI_LIMIT_PER_DAY, AI_LIMIT_PER_DAY))
+                    return redirect('topic_detail', topic_id=topic.id)
+
+                embedding = get_embedding(content)
+                similar_topics = find_similar_topics(embedding, language=current_lang) 
+                analysis = analyze_content(content, language=current_lang) 
+                
+                # ✅ 計數增加
+                profile.daily_ai_count += 1
+                profile.save()
+
+                needs_warning = False
+                if similar_topics: needs_warning = True
+                if not analysis.get('is_valid_statement') or not analysis.get('is_independent', True) or \
+                   analysis.get('has_emotion') or analysis.get('has_fallacy') or analysis.get('is_injection'): 
+                    needs_warning = True
+                
+                if needs_warning:
+                    ai_context = {
+                        'ai_warning_active': True,
+                        'similar_topics': similar_topics, 'analysis': analysis,
+                        'temp_embedding': json.dumps(embedding) if embedding else "",
+                        'ai_tags_json': json.dumps(analysis.get('tags', [])),
+                        'submitted_stance': stance, 'submitted_content': content,
+                        'submitted_source': source_url, 'submitted_evidence_level': evidence_level, 
+                        'ai_warning_tag': analysis.get('fallacy_type', _('疑似違規')) if analysis and analysis.get('fallacy_type') else _('疑似重複')
+                    }
+            
+            if not ai_context:
+                profile.daily_ap -= cost
+                profile.save()
+                
+                if force_submit:
+                    temp_embedding = request.POST.get('temp_embedding', '')
+                    ai_warning_tag = request.POST.get('ai_warning_tag', '')
+                    evidence_level = int(request.POST.get('evidence_level', 0))
+                    source_url = request.POST.get('source_url', '')
+                    if not source_url.strip(): evidence_level = 0
+                    try: tags_list = json.loads(request.POST.get('ai_tags_json', '[]'))
+                    except: tags_list = []
+                else:
+                    temp_embedding = json.dumps(embedding) if embedding else ""
+                    ai_warning_tag = ""
+                    tags_list = analysis.get('tags', []) if 'analysis' in locals() else []
+
+                new_argument = Topic.objects.create(
+                    title=content, author=profile, source_url=source_url,
+                    evidence_level=evidence_level, language=current_lang, 
+                    status='ACTIVE' if stance == 'EXTENSION' else 'ARGUMENT', upvotes=1,
+                    embedding_json=temp_embedding, ai_warning=ai_warning_tag if force_submit else ""
+                ) 
+                
+                if stance == 'EXTENSION':
+                    for t_name in tags_list:
+                        t_name = t_name.strip().strip('#')
+                        if t_name:
+                            tag_obj, _ = Tag.objects.get_or_create(name=t_name, language=current_lang)
+                            new_argument.tags.add(tag_obj)
+                            
+                VoteRecord.objects.create(user=profile, topic=new_argument)
+                Relation.objects.create(source=new_argument, target=topic, relation_type=stance)
+                
+                if topic.author.user != request.user:
+                    from topics.models import Notification
+                    title_snippet = topic.title[:30] + ("..." if len(topic.title) > 30 else "")
+                    stance_str = _("支持") if stance == 'SUPPORT' else _("反對") if stance == 'OPPOSE' else _("延伸")
+                    Notification.objects.create(
+                        user=topic.author,
+                        category='SOCIAL',
+                        message=f"💬 {profile.display_id} 對您的議題「{title_snippet}」發表了{stance_str}。"
+                    )
+
+                if force_submit: messages.warning(request, _("⚠️ 觀點已強制發布，並標記了 AI 存疑標籤。"))
+                else: messages.success(request, _("發布成功！已扣除 {} AP。").format(cost))
+                return redirect('topic_detail', topic_id=topic.id)
+    else: form = ArgumentForm()
+
+    incoming_relations = topic.incoming_links.all()
+    outgoing_extensions = topic.outgoing_links.filter(relation_type='EXTENSION')
+    parent_relations = topic.outgoing_links.exclude(relation_type='EXTENSION')
+
+    supports = list(incoming_relations.filter(relation_type='SUPPORT').order_by('-source__upvotes'))
+    opposes = list(incoming_relations.filter(relation_type='OPPOSE').order_by('-source__upvotes'))
+
+    wormhole_data = None
+    wormhole = WormholeLink.objects.filter(Q(topic_a=topic) | Q(topic_b=topic)).first()
+    if wormhole:
+        resonant_topic = wormhole.topic_b if wormhole.topic_a == topic else wormhole.topic_a
+        res_supports = Relation.objects.filter(target=resonant_topic, relation_type='SUPPORT').order_by('-source__upvotes')
+        res_opposes = Relation.objects.filter(target=resonant_topic, relation_type='OPPOSE').order_by('-source__upvotes')
+        lang_display = 'English' if resonant_topic.language == 'en' else '繁體中文'
+        wormhole_data = {
+            'similarity': wormhole.similarity_score,
+            'topic': resonant_topic,
+            'lang_display': lang_display,
+            'support_count': sum(rel.source.upvotes for rel in res_supports),
+            'oppose_count': sum(rel.source.upvotes for rel in res_opposes),
+            'top_support': res_supports.first().source if res_supports.exists() else None,
+            'top_oppose': res_opposes.first().source if res_opposes.exists() else None,
+        }
+
+    try: topic_is_immune = (topic.jurytrial.verdict == 'INNOCENT')
+    except: topic_is_immune = False
+
+    graph_nodes = []
+    graph_edges = []
+    added_node_ids = set()
+    added_edges = set() 
+    queue = [(topic, 0, 'main')]
+    MAX_DEPTH = 2 
+    
+    while queue:
+        curr_t, depth, n_type = queue.pop(0)
+        if curr_t.id not in added_node_ids:
+            is_root = (curr_t.id == topic.id)
+            color_bg = '#95a5a6'; color_border = '#7f8c8d'; font_color = '#ffffff'
+            if is_root:
+                color_bg = '#00529B'; color_border = '#003d73'
+            elif n_type == 'support':
+                color_bg = '#2ecc71'; color_border = '#27ae60'
+            elif n_type == 'oppose':
+                color_bg = '#e74c3c'; color_border = '#c0392b'
+            elif n_type == 'wormhole':
+                color_bg = '#9b59b6'; color_border = '#8e44ad'
+            
+            node_dict = {
+                'id': curr_t.id,
+                'title': f"{curr_t.title}\n(👍 {curr_t.upvotes})",
+                'color': {'background': color_bg, 'border': color_border},
+                'font': {'color': font_color},
+                'shape': 'box' if is_root else 'dot',
+                'size': min(max(12, curr_t.upvotes * 1.5 + 8), 45) if not is_root else None,
+                'label': (curr_t.title[:20] + "...") if is_root else None
+            }
+            graph_nodes.append(node_dict)
+            added_node_ids.add(curr_t.id)
+
+        if depth < MAX_DEPTH:
+            for rel in curr_t.incoming_links.select_related('source').all():
+                edge_id = (rel.source.id, curr_t.id, rel.relation_type)
+                if edge_id not in added_edges:
+                    added_edges.add(edge_id)
+                    graph_edges.append({'from': rel.source.id, 'to': curr_t.id, 'arrows': 'to', 'color': '#2ecc71' if rel.relation_type == 'SUPPORT' else '#e74c3c'})
+                    queue.append((rel.source, depth + 1, rel.relation_type.lower()))
+
+    context = get_base_context(request)
+    context.update({
+        'topic': topic, 'supports': supports, 'opposes': opposes,
+        'topic_is_immune': topic_is_immune, 
+        'form': form,
+        'graph_nodes_json': json.dumps(graph_nodes), 'graph_edges_json': json.dumps(graph_edges),
+        'wormhole_data': wormhole_data, 
+    })
+    if ai_context: context.update(ai_context)
+    return render(request, 'topics/detail.html', context)
+
+@login_required
+def create_topic(request):
+    profile = get_and_refresh_profile(request.user)
+    context = get_base_context(request)
+    current_lang = request.LANGUAGE_CODE 
+    
+    if request.method == 'GET': 
+        return render(request, 'topics/create_topic.html', context)
+        
+    if request.method == 'POST':
+        if profile.daily_ap < 5:
+            messages.error(request, _("精力值不足！發起新議題需要 5 AP。"))
+            return redirect('index')
+            
+        title = request.POST.get('title')
+        support_reason = request.POST.get('support_reason')
+        source_url = request.POST.get('source_url', '')
+        evidence_level = int(request.POST.get('evidence_level', 0)) 
+        force_submit = request.POST.get('force_submit') == 'true'
+        
+        if not source_url.strip(): evidence_level = 0
+        if not title:
+            messages.error(request, _("請填寫議題內容。"))
+            return render(request, 'topics/create_topic.html', context)
+
+        # ✅ AI 診斷配額檢查
+        if not force_submit:
+            if profile.daily_ai_count >= AI_LIMIT_PER_DAY:
+                messages.error(request, _("❌ 您今日的 AI 智能診斷配額已用完 ({}/{} )。請明日再來。").format(AI_LIMIT_PER_DAY, AI_LIMIT_PER_DAY))
+                return render(request, 'topics/create_topic.html', context)
+
+            embedding = get_embedding(title)
+            similar_topics = find_similar_topics(embedding, language=current_lang)
+            analysis = analyze_content(title, language=current_lang)
+            
+            # ✅ 計數增加
+            profile.daily_ai_count += 1
+            profile.save()
+
+            needs_warning = False
+            if similar_topics: needs_warning = True
+            if not analysis.get('is_valid_statement') or not analysis.get('is_independent', True) or \
+               analysis.get('has_emotion') or analysis.get('has_fallacy') or analysis.get('is_injection'): 
+                needs_warning = True
+            
+            if needs_warning:
+                context.update({
+                    'title': title, 'support_reason': support_reason, 'evidence_level': evidence_level,
+                    'source_url': source_url, 'similar_topics': similar_topics, 'analysis': analysis,
+                    'temp_embedding': json.dumps(embedding) if embedding else "",
+                    'ai_tags_json': json.dumps(analysis.get('tags', [])),
+                    'ai_warning_tag': analysis.get('fallacy_type', _('疑似違規')) if analysis and analysis.get('fallacy_type') else _('疑似重複')
+                })
+                return render(request, 'topics/create_topic.html', context)
+
+        profile.daily_ap -= 5
+        profile.save()
+        
+        if force_submit:
+            temp_embedding = request.POST.get('temp_embedding', '')
+            ai_warning_tag = request.POST.get('ai_warning_tag', '')
+            evidence_level = int(request.POST.get('evidence_level', 0))
+            source_url = request.POST.get('source_url', '')
+            if not source_url.strip(): evidence_level = 0
+            try: tags_list = json.loads(request.POST.get('ai_tags_json', '[]'))
+            except: tags_list = []
+        else:
+            temp_embedding = json.dumps(embedding) if embedding else ""
+            ai_warning_tag = ""
+            tags_list = analysis.get('tags', [])
+            
+        new_topic = Topic.objects.create(
+            title=title, author=profile, source_url=source_url, evidence_level=evidence_level,
+            language=current_lang, status='ACTIVE', upvotes=1, 
+            embedding_json=temp_embedding, ai_warning=ai_warning_tag if force_submit else ""
+        )
+        
+        for t_name in tags_list:
+            t_name = t_name.strip().strip('#')
+            if t_name:
+                tag_obj, _ = Tag.objects.get_or_create(name=t_name, language=current_lang) 
+                new_topic.tags.add(tag_obj)
+                
+        VoteRecord.objects.create(user=profile, topic=new_topic)
+
+        if support_reason and support_reason.strip():
+            new_argument = Topic.objects.create(
+                title=support_reason.strip(), author=profile, status='ARGUMENT', upvotes=1, language=current_lang 
+            )
+            VoteRecord.objects.create(user=profile, topic=new_argument)
+            Relation.objects.create(source=new_argument, target=new_topic, relation_type='SUPPORT')
+
+        if force_submit: messages.warning(request, _("⚠️ 議題已強制發布，並標記了 AI 存疑標籤。"))
+        else: messages.success(request, _("🎉 議題發布成功！已扣除 5 AP。"))
+        return redirect('topic_detail', topic_id=new_topic.id)
+
+@login_required
+def vote(request, topic_id, vote_type):
+    topic = get_object_or_404(Topic, pk=topic_id)
+    profile = get_and_refresh_profile(request.user)
+    
+    if topic.author == profile:
+        messages.warning(request, _("您不能給自己的觀點投票。"))
+        return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
+    if VoteRecord.objects.filter(user=profile, topic=topic).exists():
+        messages.warning(request, _("您已經支持過這個觀點了。"))
+        return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
+    if profile.daily_ap < 1:
+        messages.error(request, _("精力值不足！投票需要 1 AP。"))
+        return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
+
+    if vote_type == 'up':
+        topic.upvotes += 1
+        if topic.author.user != request.user:
+            topic.author.reputation += 0.1
+            topic.author.save()
+        topic.save()
+        profile.daily_ap -= 1
+        profile.save()
+        VoteRecord.objects.create(user=profile, topic=topic)
+        
+        if topic.author.user != request.user:
+            from topics.models import Notification
+            title_snippet = topic.title[:30] + ("..." if len(topic.title) > 30 else "")
+            Notification.objects.create(
+                user=topic.author,
+                category='SOCIAL',
+                message=f"👍 您的觀點「{title_snippet}」獲得了 {profile.display_id} 的點讚支持！"
+            )
+        messages.success(request, _("投票成功！"))
+    return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
+
+@login_required
+def activate_topic(request, topic_id):
+    topic = get_object_or_404(Topic, pk=topic_id)
+    profile = get_and_refresh_profile(request.user)
+    current_lang = request.LANGUAGE_CODE 
+    if topic.status != 'ARGUMENT': return redirect('topic_detail', topic_id=topic.id)
+    
+    context = get_base_context(request)
+    context['topic'] = topic
+    
+    if request.method == 'GET': 
+        return render(request, 'topics/activate.html', context)
+        
+    if request.method == 'POST':
+        if profile.daily_ap < 3:
+            messages.error(request, _("精力值不足！需要 3 AP。"))
+            return redirect('topic_detail', topic_id=topic.id)
+            
+        content = request.POST.get('content')
+        source_url = request.POST.get('source_url', '')
+        evidence_level = int(request.POST.get('evidence_level', 0))
+        if not source_url.strip(): evidence_level = 0
+            
+        if not content:
+            messages.error(request, _("請填寫開題理由。"))
+            return render(request, 'topics/activate.html', context)
+            
+        try:
+            analysis = analyze_content(topic.title, language=current_lang) 
+            tags_list = analysis.get('tags', [])
+            for t_name in tags_list:
+                t_name = t_name.strip().strip('#')
+                if t_name:
+                    tag_obj, _ = Tag.objects.get_or_create(name=t_name, language=current_lang) 
+                    topic.tags.add(tag_obj)
+        except: pass
+            
+        profile.daily_ap -= 3
+        profile.save()
+        topic.status = 'ACTIVE'
+        topic.upvotes += 1
+        topic.save()
+        VoteRecord.objects.create(user=profile, topic=topic)
+        
+        new_argument = Topic.objects.create(
+            title=content, author=profile, status='ARGUMENT', upvotes=1,
+            source_url=source_url, evidence_level=evidence_level, language=current_lang 
+        )
+        VoteRecord.objects.create(user=profile, topic=new_argument)
+        Relation.objects.create(source=new_argument, target=topic, relation_type=request.POST.get('stance'))
+        messages.success(request, _("🚀 激活成功！已升級為獨立主議題。"))
+        return redirect('topic_detail', topic_id=topic.id)
+
+def legal_docs(request):
+    context = get_base_context(request)
+    return render(request, 'topics/legal.html', context)

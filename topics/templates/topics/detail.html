@@ -1,0 +1,314 @@
+{% extends 'base.html' %}
+{% load i18n %} <!-- ✅ 載入國際化標籤 -->
+
+{% block title %}{{ topic.title }} - Veritas{% endblock %}
+
+{% block extra_css %}
+    @import url("https://unpkg.com/vis-network/standalone/umd/vis-network.min.css");
+
+    .card-base { padding: 15px; margin-bottom: 10px; border-radius: 4px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+    .card-support { border-left: 5px solid #2ecc71; background-color: #f0fdf4; }
+    .card-oppose { border-left: 5px solid #e74c3c; background-color: #fdf2f2; }
+    .card-frozen { border-left: 5px solid #95a5a6; background-color: #f8f9fa; opacity: 0.8; }
+    
+    .card-level-3 { border: 2px solid #f1c40f !important; box-shadow: 0 4px 15px rgba(241, 196, 15, 0.2); position: relative; }
+    .card-level-1 { border-style: dashed !important; background-color: #fafafa !important; }
+    .evidence-badge { font-size: 0.7em; padding: 2px 6px; border-radius: 12px; margin-left: 5px; vertical-align: middle; border: 1px solid #ccc; font-weight: bold; }
+    .ev-badge-3 { background: #fdfaf0; color: #d4ac0d; border-color: #f1c40f; }
+    .ev-badge-2 { background: #f4f6f6; color: #7f8c8d; }
+    .ev-badge-1 { background: #fdf2e9; color: #d35400; border-color: #e67e22; }
+    .ev-badge-0 { background: #f8f9fa; color: #95a5a6; border-color: #ddd; }
+
+    .frozen-warning { color: #c0392b; font-weight: bold; font-size: 0.8em; display: block; margin-top: 5px; }
+    .back-link { margin-bottom: 15px; display: inline-block; text-decoration: none; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .vote-btn { text-decoration: none; font-weight: bold; }
+    
+    .source-link { font-size: 0.75em; color: #666; text-decoration: none; border: 1px solid #ccc; padding: 2px 6px; border-radius: 4px; margin-left: 5px; }
+    .source-link:hover { background-color: #eee; }
+    
+    .stats-bar-container { display: flex; height: 12px; width: 100%; background-color: #eee; border-radius: 6px; overflow: hidden; margin-bottom: 10px; margin-top: 5px; }
+    .stats-bar-support { background-color: #2ecc71; height: 100%; transition: width 0.3s; }
+    .stats-bar-oppose { background-color: #e74c3c; height: 100%; transition: width 0.3s; }
+    .mini-stats-container { display: flex; height: 6px; width: 100px; background-color: #e0e0e0; border-radius: 3px; overflow: hidden; }
+    .mini-label { font-size: 0.7em; color: #888; margin-left: 5px; }
+    
+    .context-banner { background-color: #e8f4fd; border: 1px solid #d0e3f0; padding: 10px 15px; border-radius: 6px; margin-bottom: 20px; font-size: 0.9em; color: #333; }
+    .context-tag { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 0.8em; font-weight: bold; margin-right: 5px; color: white; }
+    .tag-support { background-color: #2ecc71; }
+    .tag-oppose { background-color: #e74c3c; }
+
+    #graph-container { width: 100%; height: 500px; border: 1px solid #e0e0e0; border-radius: 8px; background-color: #fafafa; margin-top: 15px; box-shadow: inset 0 0 20px rgba(0,0,0,0.02); }
+    
+    details.sub-actions { position: relative; margin: 0; }
+    details.sub-actions summary { list-style: none; cursor: pointer; padding: 0; margin: 0; outline: none; border: none; transition: opacity 0.2s; opacity: 0.4; }
+    details.sub-actions summary::-webkit-details-marker { display: none; }
+    details.sub-actions summary::after { display: none; content: none; }
+    details.sub-actions summary:hover { opacity: 1; }
+    
+    .sub-actions-menu { position: absolute; right: 0; top: 100%; margin-top: 5px; background: white; border: 1px solid #eee; box-shadow: 0 4px 15px rgba(0,0,0,0.1); border-radius: 6px; padding: 8px; z-index: 100; min-width: 180px; display: flex; flex-direction: column; gap: 4px; text-align: left; }
+    .sub-actions-menu a { display: block; padding: 6px 12px; text-decoration: none; font-size: 0.85em; border-radius: 4px; font-weight: normal; }
+    
+    .menu-blue { color: #2980b9; } .menu-blue:hover { background-color: #ebf5fb; }
+    .menu-orange { color: #d35400; } .menu-orange:hover { background-color: #fdf2e9; }
+    .menu-yellow { color: #f39c12; } .menu-yellow:hover { background-color: #fef5e7; }
+    .menu-red { color: #c0392b; } .menu-red:hover { background-color: #fdedec; }
+    .menu-gray { color: #7f8c8d; } .menu-gray:hover { background-color: #f2f4f4; }
+    .menu-purple { color: #8e44ad; } .menu-purple:hover { background-color: #f5eef8; }
+
+    /* ✅ 蟲洞特效樣式 */
+    .wormhole-banner { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 15px 20px; border-radius: 8px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; box-shadow: 0 4px 15px rgba(118, 75, 162, 0.3); transition: transform 0.2s, box-shadow 0.2s; }
+    .wormhole-banner:hover { transform: scale(1.02); box-shadow: 0 6px 20px rgba(118, 75, 162, 0.4); }
+    .wormhole-btn { background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.4); color: white; padding: 6px 15px; border-radius: 20px; font-size: 0.85em; font-weight: bold; transition: background 0.2s; }
+    .wormhole-banner:hover .wormhole-btn { background: rgba(255,255,255,0.35); }
+
+    /* ✅ 翻譯後的文字高亮特效 */
+    @keyframes highlightTranslate {
+        0% { background-color: #fff3cd; }
+        100% { background-color: transparent; }
+    }
+    .translated-text { animation: highlightTranslate 1.5s ease-out; }
+
+    @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } .wormhole-banner { flex-direction: column; text-align: center; gap: 10px; } }
+{% endblock %}
+
+{% block content %}
+    <!-- 引入模組：頭部與主話題 -->
+    {% include 'topics/includes/_topic_header.html' %}
+
+    <!-- 引入模組：子論據卡片清單 -->
+    {% include 'topics/includes/_argument_cards.html' %}
+
+    <!-- 引入模組：星雲知識圖譜 -->
+    {% include 'topics/includes/_topic_graph.html' %}
+
+    <!-- 引入模組：隱藏畫布與所有彈窗 -->
+    {% include 'topics/includes/_topic_modals.html' %}
+
+    <!-- ==========================================
+         全局腳本區域 (Global Scripts)
+    =========================================== -->
+    
+    <!-- 引入前端繪圖與二維碼工具庫 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <script>
+        // ✅ 1. 頁面載入時的通用監聽邏輯
+        document.addEventListener('DOMContentLoaded', function() {
+            const stanceSelect = document.querySelector('select[name="stance"]');
+            const apDisplay = document.getElementById('ap-cost-display');
+            if (stanceSelect && apDisplay) {
+                function updateApDisplay() {
+                    if (stanceSelect.value === 'EXTENSION') {
+                        apDisplay.innerText = '(-5 AP)';
+                        apDisplay.style.color = '#c0392b';
+                    } else {
+                        apDisplay.innerText = '(-2 AP)';
+                        apDisplay.style.color = 'inherit';
+                    }
+                }
+                stanceSelect.addEventListener('change', updateApDisplay);
+                updateApDisplay(); 
+            }
+            {% if ai_warning_active %}
+                document.getElementById('participate-modal').showModal();
+            {% endif %}
+        });
+
+        // ✅ 2. 蟲洞彈窗中的站內零成本非同步翻譯
+        async function translateInPlace(btnElement) {
+            if (btnElement.disabled) return;
+            btnElement.innerHTML = '⏳ {% trans "神經網絡翻譯中..." %}';
+            btnElement.disabled = true;
+
+            const targetLang = '{{ LANGUAGE_CODE }}' === 'zh-hant' ? 'zh-TW' : 'en';
+            const elements = ['wh-title', 'wh-support', 'wh-oppose'];
+
+            try {
+                for (let id of elements) {
+                    let el = document.getElementById(id);
+                    if (el && el.innerText.trim() !== '' && !el.querySelector('.no-translate')) {
+                        let text = el.innerText;
+                        let url = `https://translate.googleapis.com/translate_a/single?client=dict-chrome-ex&sl=auto&tl=${targetLang}&dt=t&q=${encodeURIComponent(text)}`;
+                        let response = await fetch(url);
+                        let data = await response.json();
+                        
+                        if (data && data[0]) {
+                            let translatedText = data[0].map(item => item[0]).join('');
+                            el.innerText = translatedText;
+                            el.classList.add('translated-text');
+                        }
+                    }
+                }
+                btnElement.innerHTML = '✅ {% trans "翻譯完成" %}';
+                btnElement.style.borderColor = '#27ae60';
+                btnElement.style.color = '#27ae60';
+            } catch (error) {
+                console.error("In-place translation failed:", error);
+                
+                let fallbackText = "";
+                if (document.getElementById('wh-title')) fallbackText += document.getElementById('wh-title').innerText + "\n\n";
+                if (document.getElementById('wh-support')) fallbackText += document.getElementById('wh-support').innerText + "\n\n";
+                if (document.getElementById('wh-oppose')) fallbackText += document.getElementById('wh-oppose').innerText;
+                
+                let fallbackUrl = `https://translate.google.com/?sl=auto&tl=${targetLang}&text=${encodeURIComponent(fallbackText)}`;
+                window.open(fallbackUrl, '_blank');
+                
+                btnElement.innerHTML = '🌐 Google {% trans "翻譯" %}';
+                btnElement.disabled = false;
+            }
+        }
+
+        // ✅ 3. 程序性動議彈窗控制器
+        function openMotionModal(topicId, defaultType = 'fallacy') {
+            const form = document.getElementById('dynamic-motion-form');
+            form.dataset.topicId = topicId; 
+            
+            const select = document.getElementById('motion-type-select');
+            if (select.querySelector(`option[value="${defaultType}"]`)) {
+                select.value = defaultType;
+            }
+            
+            updateMotionUrl(); 
+            document.getElementById('motion-modal').showModal();
+        }
+
+        function updateMotionUrl() {
+            const form = document.getElementById('dynamic-motion-form');
+            const topicId = form.dataset.topicId;
+            const motionType = document.getElementById('motion-type-select').value;
+            form.action = `/court/topic/${topicId}/motion/${motionType}/`; 
+        }
+
+        // ✅ 4. 戰況卡片生成模組
+        async function generateArgShareCard(btn, argId, argTitle, upvotes, stance, rank) {
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '⏳...';
+            btn.disabled = true;
+
+            try {
+                const origin = window.location.origin;
+                const argUrl = origin + '/topic/' + argId + '/';
+                document.getElementById('share-arg-url').innerText = argUrl;
+
+                const qrContainer = document.getElementById('share-arg-qr');
+                qrContainer.innerHTML = '';
+                new QRCode(qrContainer, {
+                    text: argUrl, width: 160, height: 160,
+                    colorDark : "#0f172a", colorLight : "#ffffff",
+                    correctLevel : QRCode.CorrectLevel.M
+                });
+
+                const isSupport = stance === 'SUPPORT';
+                const color = isSupport ? '#10b981' : '#ef4444'; 
+                const bgColor = isSupport ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)';
+                const icon = isSupport ? '✅' : '❌';
+                const stanceText = isSupport ? '{% trans "支持" %}' : '{% trans "反對" %}';
+
+                const wrapper = document.getElementById('share-arg-card-wrapper');
+                wrapper.style.backgroundImage = `radial-gradient(circle at 50% 60%, ${bgColor} 0%, transparent 70%)`;
+
+                const contentBox = document.getElementById('share-arg-content');
+                contentBox.style.borderLeft = `16px solid ${color}`;
+                contentBox.style.boxShadow = `0 15px 35px rgba(0,0,0,0.4), inset 0 0 30px ${bgColor}`;
+                
+                contentBox.innerHTML = `
+                    <div style="font-size: 24px; color: ${color}; font-weight: bold; margin-bottom: 25px; letter-spacing: 2px;">
+                        ${icon} TOP ${rank} ${stanceText} • ${upvotes} {% trans "獲讚" %}
+                    </div>
+                    <div style="font-size: 48px; font-weight: 800; color: #ffffff; line-height: 1.4; text-shadow: 0 4px 15px rgba(0,0,0,0.5);">
+                        ${argTitle}
+                    </div>
+                `;
+
+                await new Promise(r => setTimeout(r, 150)); 
+
+                const canvas = await html2canvas(wrapper, { scale: 2, useCORS: true, backgroundColor: '#0f172a' });
+                const link = document.createElement('a');
+                link.download = `Veritas_Argument_${argId}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            } catch (e) {
+                console.error("Argument share card generation failed:", e);
+                alert("生成分享圖失敗，請稍後再試。");
+            } finally {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }
+        }
+
+        async function generateShareCard(btn) {
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '⏳ 生成中...';
+            btn.disabled = true;
+
+            try {
+                const url = window.location.href.split('#')[0];
+                document.getElementById('share-card-url').innerText = url;
+
+                const qrContainer = document.getElementById('share-card-qr');
+                qrContainer.innerHTML = '';
+                new QRCode(qrContainer, {
+                    text: url, width: 160, height: 160,
+                    colorDark : "#0f172a", colorLight : "#ffffff",
+                    correctLevel : QRCode.CorrectLevel.M
+                });
+
+                let allArguments = [
+                    {% for rel in supports %}
+                        {% if rel.source.status == 'ACTIVE' or rel.source.status == 'ARGUMENT' %}
+                        { title: "{{ rel.source.title|escapejs }}", upvotes: {{ rel.source.upvotes }}, stance: "SUPPORT", author: "{{ rel.source.author.display_id|escapejs }}" },
+                        {% endif %}
+                    {% endfor %}
+                    {% for rel in opposes %}
+                        {% if rel.source.status == 'ACTIVE' or rel.source.status == 'ARGUMENT' %}
+                        { title: "{{ rel.source.title|escapejs }}", upvotes: {{ rel.source.upvotes }}, stance: "OPPOSE", author: "{{ rel.source.author.display_id|escapejs }}" },
+                        {% endif %}
+                    {% endfor %}
+                ];
+
+                allArguments.sort((a, b) => b.upvotes - a.upvotes);
+                const topArgs = allArguments.slice(0, 3);
+
+                const argsContainer = document.getElementById('share-card-args');
+                argsContainer.innerHTML = '';
+                if(topArgs.length === 0) {
+                    argsContainer.innerHTML = '<div style="font-size: 24px; color: #64748b; font-style: italic;">No arguments have been made yet. Be the first!</div>';
+                } else {
+                    topArgs.forEach((arg, index) => {
+                        const isSupport = arg.stance === 'SUPPORT';
+                        const color = isSupport ? '#10b981' : '#ef4444'; 
+                        const bgColor = isSupport ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)';
+                        const icon = isSupport ? '✅' : '❌';
+                        
+                        argsContainer.innerHTML += `
+                            <div style="background: #1e293b; border-left: 10px solid ${color}; padding: 30px; margin-bottom: 25px; border-radius: 12px; box-shadow: inset 0 0 20px ${bgColor};">
+                                <div style="font-size: 20px; color: ${color}; font-weight: bold; margin-bottom: 15px; letter-spacing: 1px;">
+                                    ${icon} TOP ${index + 1} ARGUMENT • ${arg.upvotes} UPVOTES
+                                </div>
+                                <div style="font-size: 32px; color: #f8fafc; line-height: 1.4;">${arg.title}</div>
+                            </div>
+                        `;
+                    });
+                }
+
+                await new Promise(r => setTimeout(r, 100));
+
+                const wrapper = document.getElementById('share-card-wrapper');
+                const canvas = await html2canvas(wrapper, { scale: 2, useCORS: true, backgroundColor: '#0f172a' });
+
+                const link = document.createElement('a');
+                link.download = `Veritas_Debate_${{ topic.id }}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            } catch (e) {
+                console.error("Share card generation failed:", e);
+                alert("生成分享圖失敗，請稍後再試。");
+            } finally {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }
+        }
+    </script>
+{% endblock %}

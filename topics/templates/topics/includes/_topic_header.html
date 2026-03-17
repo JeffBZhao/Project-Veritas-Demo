@@ -1,0 +1,119 @@
+{% load i18n %}
+
+<a href="{% url 'index' %}" class="back-link">← {% trans "返回首頁" %}</a>
+
+{% if parent_relations %}
+    <div class="context-banner">
+        <strong>📌 {% trans "上下文歸屬：" %}</strong> {% trans "此議題是以下話題的論據：" %}
+        <ul style="margin-bottom: 0; margin-top: 5px; padding-left: 20px;">
+            {% for rel in parent_relations %}
+                <li>
+                    {% if rel.relation_type == 'SUPPORT' %} <span class="context-tag tag-support">{% trans "支持" %}</span>
+                    {% else %} <span class="context-tag tag-oppose">{% trans "反對" %}</span> {% endif %}
+                    <a href="{% url 'topic_detail' rel.target.id %}">{{ rel.target.title }}</a>
+                </li>
+            {% endfor %}
+        </ul>
+    </div>
+{% endif %}
+
+{% if topic.status == 'FROZEN' %}
+    <div style="background-color: #c0392b; color: white; padding: 15px; border-radius: 5px; margin-bottom: 20px; text-align: center; border: 2px solid #96281b;">
+        <strong>🛑 {% trans "此議題已被爭議凍結" %}</strong><br>
+        {% trans "原因：檢測到大量程序性動議。討論已暫停。" %}<br>
+        {% if request.user == topic.author.user %}
+            <form action="{% url 'topic_appeal' topic.id %}" method="post" style="margin-top: 15px; margin-bottom: 0; text-align: left;">
+                {% csrf_token %}
+                <label for="defendant_statement" style="color: #fff; font-size: 0.9em; font-weight: bold;">📝 申訴與反駁理由 (必填)：</label>
+                <textarea name="defendant_statement" id="defendant_statement" rows="3" placeholder="請向陪審團解釋為何您的發言並未違規..." required style="width: 100%; margin-top: 5px; padding: 10px; border-radius: 4px; border: none;"></textarea>
+                <div style="text-align: center; margin-top: 10px;">
+                    <button type="submit" style="background: white; color: #c0392b; border: none; padding: 8px 20px; border-radius: 4px; font-weight: bold; cursor: pointer;">⚖️ 提交申訴 (-5 AP)</button>
+                </div>
+            </form>
+        {% else %}
+            <small style="color: #fbd6d6; display: block; margin-top: 10px;">{% trans "（僅發起人可以提交申訴）" %}</small>
+        {% endif %}
+    </div>
+{% endif %}
+
+<article>
+    <header>
+        <small>{% trans "議題 ID:" %} #{{ topic.id }} | {% trans "發起人:" %} <a href="{% url 'public_profile' topic.author.id %}" style="color: inherit;">{{ topic.author.display_id }}</a> • <time class="local-time" datetime="{{ topic.created_at|date:'c' }}">{{ topic.created_at|date:"Y-m-d H:i" }} (UTC)</time></small>
+    </header>
+    <h2>
+        {{ topic.title }}
+        {% if topic.ai_warning %}
+            <span style="font-size: 0.5em; background-color: #fff3cd; color: #856404; padding: 4px 10px; border-radius: 6px; vertical-align: middle; border: 1px solid #ffeeba; margin-left: 10px; font-weight: normal; position: relative; top: -3px;" title="{{ topic.ai_warning }}">🤖 {% trans "AI 存疑:" %} {{ topic.ai_warning }}</span>
+        {% endif %}
+        
+        {% if topic.evidence_level == 3 %} <span class="evidence-badge ev-badge-3" style="font-size: 0.4em; position: relative; top: -4px;">🥇 {% trans "強證據" %}</span>
+        {% elif topic.evidence_level == 2 %} <span class="evidence-badge ev-badge-2" style="font-size: 0.4em; position: relative; top: -4px;">🥈 {% trans "中等證據" %}</span>
+        {% elif topic.evidence_level == 1 %} <span class="evidence-badge ev-badge-1" style="font-size: 0.4em; position: relative; top: -4px;">🥉 {% trans "弱證據" %}</span> 
+        {% else %} <span class="evidence-badge ev-badge-0" style="font-size: 0.4em; position: relative; top: -4px;">🚫 {% trans "無證據" %}</span> {% endif %}
+
+        {% if topic.source_url %} <a href="{{ topic.source_url }}" target="_blank" class="source-link">🔗 {% trans "引用來源" %}</a> {% endif %}
+    </h2>
+
+    {% if topic.tags.exists %}
+        <div style="margin-top: 10px; margin-bottom: 15px;">
+            {% for tag in topic.tags.all %}
+                <a href="{% url 'tag_feed' tag.name %}" style="display: inline-block; padding: 2px 8px; background: #f0f0f0; color: #555; border-radius: 4px; font-size: 0.8em; text-decoration: none; margin-right: 5px;">#{{ tag.name }}</a>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {% if wormhole_data %}
+        <div class="wormhole-banner" onclick="document.getElementById('wormhole-modal').showModal()">
+            <div style="line-height: 1.4;">
+                <strong style="font-size: 1.1em;">🌍 {% trans "發現跨語言共鳴！" %}</strong><br>
+                <span style="font-size: 0.85em; opacity: 0.9;">
+                    {% trans "此議題在" %} <strong>[{{ wormhole_data.lang_display }}]</strong> {% trans "社區也有高度相似的討論" %} ({% trans "相似度:" %} {{ wormhole_data.similarity }}%)
+                </span>
+            </div>
+            <div class="wormhole-btn">🌌 {% trans "點擊查看" %}</div>
+        </div>
+    {% endif %}
+
+    <div style="margin-top: 10px; margin-bottom: 20px; padding: 15px; background: #fafafa; border-radius: 8px;">
+        <div style="display: flex; justify-content: space-between; font-size: 0.9em; margin-bottom: 5px;">
+            <span style="color: #27ae60;"><strong>{{ stats.support_votes }}</strong> {% trans "支持票" %}</span>
+            <small style="color: #666;">({% trans "動議請求:" %} {{ stats.total_motions }})</small>
+            <span style="color: #c0392b;"><strong>{{ stats.oppose_votes }}</strong> {% trans "反對票" %}</span>
+        </div>
+        <div class="stats-bar-container">
+            {% widthratio stats.support_votes stats.support_votes|add:stats.oppose_votes|default:1 100 as support_pct %}
+            <div class="stats-bar-support" style="width: {{ support_pct }}%;"></div>
+            <div class="stats-bar-oppose" style="flex-grow: 1;"></div>
+        </div>
+    </div>
+    
+    <footer style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <small>{% trans "狀態:" %} 
+            {% if topic.status == 'ACTIVE' %} <span style="color: #2ecc71;">🟢 {% trans "活躍討論中" %}</span> 
+            {% elif topic.status == 'FROZEN' %} <span style="color: #c0392b;">🛑 {% trans "已凍結" %}</span> 
+            {% elif topic.status == 'DISPROVEN' %} <span style="color: #7f8c8d;">❌ {% trans "已被法庭證偽 (違規)" %}</span>
+            {% elif topic.status == 'ARGUMENT' %} <span style="color: #f39c12;">💡 {% trans "僅作為父話題論據，尚未進行展開討論" %}</span>
+            {% else %} {{ topic.get_status_display }} 
+            {% endif %}
+            
+            {% if topic_is_immune %} <span style="color: #27ae60; font-weight: bold; margin-left: 10px;" title="{% trans '法庭已判無罪，免受程序性舉報' %}">🛡️ {% trans "已獲社區豁免權" %}</span> {% endif %}
+        </small>
+        
+        {% if topic.status == 'ACTIVE' or topic.status == 'ARGUMENT' %}
+        <div style="display: flex; gap: 15px; margin-bottom: 0;">
+            {% if topic.status == 'ACTIVE' %}
+                <button onclick="document.getElementById('participate-modal').showModal()" style="padding: 6px 24px; font-size: 0.9em; margin-bottom: 0; white-space: nowrap; width: max-content; flex-shrink: 0;">🗣️ {% trans "發表觀點" %}</button>
+            {% elif topic.status == 'ARGUMENT' %}
+                <a href="{% url 'topic_activate' topic.id %}" role="button" style="padding: 6px 24px; font-size: 0.9em; margin-bottom: 0; white-space: nowrap; width: max-content; flex-shrink: 0; background-color: #3498db; border-color: #3498db;">🚀 {% trans "升級為獨立議題 (-3 AP)" %}</a>
+            {% endif %}
+            
+            {% if not topic_is_immune %}
+                <button onclick="openMotionModal({{ topic.id }}, 'fallacy')" class="secondary outline" style="padding: 6px 24px; font-size: 0.9em; margin-bottom: 0; color: #d35400; border-color: #d35400; white-space: nowrap; width: max-content; flex-shrink: 0;">⚠️ {% trans "舉報" %} (-2 AP)</button>
+            {% endif %}
+            
+            <!-- ✅ 酷炫生成分享圖按鈕 -->
+            <button onclick="generateShareCard(this)" style="padding: 6px 24px; font-size: 0.9em; margin-bottom: 0; background-color: #1e293b; border-color: #0f172a; white-space: nowrap; width: max-content; flex-shrink: 0; box-shadow: 0 4px 10px rgba(0,0,0,0.2);">📸 {% trans "分享戰況" %}</button>
+        </div>
+        {% endif %}
+    </footer>
+</article>

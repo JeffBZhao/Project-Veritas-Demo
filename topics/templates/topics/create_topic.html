@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}{% trans "發起新議題" %} - Veritas{% endblock %}
+
+{% block main_style %}style="max-width: 600px; margin-top: 40px;"{% endblock %}
+
+{% block content %}
+    <a href="{% url 'index' %}" style="display: inline-block; margin-bottom: 20px; text-decoration: none;">← {% trans "返回首頁" %}</a>
+
+    <article>
+        <header>
+            <h2 style="margin-bottom: 0;">📝 {% trans "發起新的公共議題" %}</h2>
+            <p style="color: #666; font-size: 0.9em; margin-bottom: 0;">{% trans "消耗 5 AP。您的議題將接受 AI 守門員的合規與查重檢測。" %}</p>
+        </header>
+        <div style="text-align: right; margin-bottom: 10px;">
+    <small style="color: #666;">
+        🤖 {% trans "今日 AI 剩餘配額：" %} 
+        <strong style="color: {% if profile.daily_ai_count >= 8 %}#c0392b{% else %}#27ae60{% endif %};">
+            <!-- 計算剩餘次數 -->
+            {{ 10|add:"-profile.daily_ai_count" }} / 10
+        </strong>
+    </small>
+</div>
+        {% if analysis or similar_topics %}
+            <div style="background-color: #fffdf5; border: 2px solid #e67e22; border-radius: 8px; padding: 20px; margin: 20px 0; box-shadow: 0 4px 15px rgba(230, 126, 34, 0.1);">
+                <h3 style="color: #d35400; margin-top: 0; display: flex; align-items: center; gap: 10px;">🤖 {% trans "AI 守門員攔截報告" %}</h3>
+                
+                {% if similar_topics %}
+                    <div style="background: white; border-left: 4px solid #3498db; padding: 12px; margin-bottom: 15px; border-radius: 4px;">
+                        <strong style="color: #2980b9;">🔍 {% trans "檢測到高度相似的歷史議題：" %}</strong>
+                        <ul style="margin-top: 10px; margin-bottom: 0; padding-left: 20px;">
+                            {% for sim in similar_topics %}
+                                <li><a href="{% url 'topic_detail' sim.topic.id %}" target="_blank">{{ sim.topic.title|truncatechars:30 }}</a> <span style="color: #888; font-size: 0.85em;">({% trans "相似度:" %} {{ sim.similarity }}%)</span></li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                {% endif %}
+                
+                {% if not analysis.is_valid_statement or not analysis.is_independent or analysis.has_emotion or analysis.has_fallacy or analysis.is_injection %}
+                    <div style="background: white; border-left: 4px solid #c0392b; padding: 12px; margin-bottom: 15px; border-radius: 4px;">
+                        <strong style="color: #c0392b;">⚠️ {% trans "內容合規性風險警告：" %}</strong>
+                        <ul style="margin-top: 10px; margin-bottom: 0; color: #555;">
+                            {% if not analysis.is_valid_statement %}<li>{% trans "不符合「完整陳述句」規範。" %}</li>{% endif %}
+                            {% if not analysis.is_independent %}<li><strong>{% trans "缺乏獨立性：" %}</strong>{% trans "包含模糊指代詞，無法作為獨立節點。" %}</li>{% endif %}
+                            {% if analysis.is_injection %}<li><strong>{% trans "檢測到惡意注入：" %}</strong>{% trans "試圖干擾 AI 裁判的指令。" %}</li>{% endif %}
+                            {% if analysis.has_emotion %}<li>{% trans "包含情緒宣洩或引戰詞彙。" %}</li>{% endif %}
+                            {% if analysis.has_fallacy %}<li>{% trans "存在邏輯漏洞：" %}<strong>{{ analysis.fallacy_type }}</strong></li>{% endif %}
+                        </ul>
+                        <div style="margin-top: 8px; font-size: 0.9em; color: #888; background: #f9f9f9; padding: 5px 10px; border-radius: 4px;"><strong>{% trans "AI 簡評:" %}</strong> {{ analysis.reason }}</div>
+                    </div>
+                {% endif %}
+
+                <form method="post" style="margin-top: 15px; padding-top: 15px; border-top: 1px dashed #f39c12;">
+                    {% csrf_token %}
+                    <input type="hidden" name="title" value="{{ title }}">
+                    <input type="hidden" name="support_reason" value="{{ support_reason }}">
+                    <input type="hidden" name="force_submit" value="true">
+                    <input type="hidden" name="temp_embedding" value="{{ temp_embedding }}">
+                    <input type="hidden" name="ai_warning_tag" value="{{ ai_warning_tag }}">
+                    <input type="hidden" name="evidence_level" value="{{ evidence_level }}">
+                    <input type="hidden" name="source_url" value="{{ source_url }}">
+                    <!-- ✅ 確保包含 AI 標籤的隱藏字段 -->
+                    <input type="hidden" name="ai_tags_json" value="{{ ai_tags_json }}">
+                    
+                    <p style="font-size: 0.9em; color: #c0392b; margin-bottom: 10px;"><strong>🛑 {% trans "免責確認：" %}</strong> {% trans "若強制發布，一旦被舉報並被法庭裁定違規，您將面臨" %} <strong>-10 {% trans "信譽分" %}</strong> {% trans "重罰。" %}</p>
+                    <button type="submit" style="background-color: #e67e22; border-color: #e67e22; width: 100%; color: white; margin-bottom: 0;">{% trans "無視警告，強制發布" %}</button>
+                </form>
+            </div>
+        {% endif %}
+
+        <div style="padding: 15px; background: #f8f9fa; border-radius: 8px; border: 1px solid #eee;">
+            <h4 style="margin-top: 0; color: #2980b9;">{% if analysis or similar_topics %}✍️ {% trans "修改編輯區" %}{% else %}📝 {% trans "填寫議題內容" %}{% endif %}</h4>
+            
+            <form method="post" style="margin-top: 10px;">
+                {% csrf_token %}
+                <label>
+                    <strong>{% trans "議題主張 (主論點)" %} <span style="color: red;">*</span></strong>
+                    <textarea name="title" rows="3" placeholder="{% trans '請使用完整的陳述句...' %}" required>{{ title|default:'' }}</textarea>
+                </label>
+                
+                <label>
+                    <strong>{% trans "補充一個支持證據 (可選)" %}</strong>
+                    <textarea name="support_reason" rows="2">{{ support_reason|default:'' }}</textarea>
+                </label>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                    <label>
+                        <strong>{% trans "引用來源鏈接" %}</strong>
+                        <input type="url" name="source_url" placeholder="https://..." value="{{ source_url|default:'' }}">
+                    </label>
+                    <label>
+                        <strong>{% trans "證據質量評級" %}</strong>
+                        <select name="evidence_level">
+                            <option value="0" {% if evidence_level == 0 %}selected{% endif %}>🚫 {% trans "無外部證據 (純邏輯推演)" %}</option>
+                            <option value="1" {% if evidence_level == 1 %}selected{% endif %}>🥉 Level 1: {% trans "單一信源 / 截圖 / 自媒體" %}</option>
+                            <option value="2" {% if evidence_level == 2 %}selected{% endif %}>🥈 Level 2: {% trans "主流媒體 / 完整視頻 / 官方通報" %}</option>
+                            <option value="3" {% if evidence_level == 3 %}selected{% endif %}>🥇 Level 3: {% trans "交叉驗證 / 學術論文 / 一手數據" %}</option>
+                        </select>
+                    </label>
+                </div>
+                <small style="color: #c0392b; font-weight: bold; display: block; margin-top: -10px; margin-bottom: 15px;">
+                    ⚠️ {% trans "鐵腕規則：若選擇了 Level 1 及以上評級，但未填寫有效鏈接，系統將強制將其降級為「無證據」。" %}
+                </small>
+                
+                <hr style="margin: 20px 0;">
+                <div style="text-align: right;">
+                    <button type="submit" style="width: auto;" onclick="this.innerHTML='🤖 {% trans '系統檢測中...' %}';">
+                        {% if analysis or similar_topics %}{% trans "重新提交檢測" %}{% else %}{% trans "發布議題" %} (-5 AP){% endif %}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </article>
+{% endblock %}

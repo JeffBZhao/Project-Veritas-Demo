@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}{% trans "無法進入眾議庭" %} - Veritas{% endblock %}
+
+{% block content %}
+<article style="text-align: center; padding: 50px 20px;">
+    <h1 style="font-size: 4em; margin-bottom: 0;">🛑</h1>
+    <h2 style="margin-top: 10px; color: #c0392b;">{% trans "訪問被拒絕" %}</h2>
+    
+    <div style="background-color: #f9f9f9; padding: 20px; border-radius: 8px; display: inline-block; text-align: left; margin-top: 20px; border: 1px solid #eee;">
+        <p style="color: #555; font-size: 1.1em; margin-bottom: 0;"><strong>{% trans "系統提示：" %}</strong></p>
+        <p style="color: #e67e22; font-weight: bold; margin-top: 10px;">{{ reason }}</p>
+    </div>
+    
+    <div style="margin-top: 30px;">
+        <a href="{% url 'courtroom' %}" role="button" class="outline">{% trans "返回眾議庭廣場" %}</a>
+    </div>
+</article>
+{% endblock %}

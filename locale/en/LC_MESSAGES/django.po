@@ -1,0 +1,1856 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-03-12 12:52-0300\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: .\config\settings.py:116
+msgid "繁體中文"
+msgstr "Traditional Chinese"
+
+#: .\config\settings.py:117
+msgid "English"
+msgstr "English"
+
+#: .\topics\forms.py:8
+msgid "✅ 支持 (作為正面論據)"
+msgstr "✅ Support (As a positive argument)"
+
+#: .\topics\forms.py:9
+msgid "❌ 反對 (作為反駁論據)"
+msgstr "❌ Oppose (As a counter-argument)"
+
+#: .\topics\forms.py:10
+msgid "🔗 延伸 (開啟新的子議題)"
+msgstr "🔗 Extend (Start a new sub-topic)"
+
+#: .\topics\forms.py:12
+msgid "立場選擇"
+msgstr "Stance:"
+
+#: .\topics\forms.py:14
+msgid "請使用完整的陳述句，避免使用「這件事」等指代詞。"
+msgstr "Please use complete statements and avoid pronouns like 'this'."
+
+#: .\topics\forms.py:15
+msgid "您的理由"
+msgstr "Your Reason:"
+
+#: .\topics\forms.py:17
+msgid "引用來源 (可選)"
+msgstr "Source URL (Optional)"
+
+#: .\topics\forms.py:23 .\topics\templates\topics\activate.html:42
+#: .\topics\templates\topics\create_topic.html:85
+msgid "證據質量評級"
+msgstr "Evidence Quality Rating"
+
+#: .\topics\forms.py:31
+msgid "匿名顯示ID"
+msgstr "Display ID (Anonymous)"
+
+#: .\topics\forms.py:34
+msgid "這是其他用戶在社區中看到您的名字。建議使用匿名化代號。"
+msgstr ""
+"This is the name other users will see. An anonymous alias is recommended."
+
+#: .\topics\models.py:54
+msgid "🚫 無外部證據 (純邏輯推演)"
+msgstr "🚫 No External Evidence (Pure Logic)"
+
+#: .\topics\models.py:55
+msgid "🥉 Level 1: 單一信源 / 截圖 / 自媒體"
+msgstr "🥉 Level 1: Single Source / Screenshot / Social Media"
+
+#: .\topics\models.py:56
+msgid "🥈 Level 2: 主流媒體 / 完整視頻 / 官方通報"
+msgstr "🥈 Level 2: Mainstream Media / Full Video / Official Report"
+
+#: .\topics\models.py:57
+msgid "🥇 Level 3: 交叉驗證 / 學術論文 / 一手數據"
+msgstr "🥇 Level 3: Cross-verified / Academic Paper / Primary Data"
+
+#: .\topics\models.py:63
+msgid "💡 僅作為論據"
+msgstr "💡 Argument Only"
+
+#: .\topics\models.py:64
+msgid "🔥 活躍議題"
+msgstr "🔥 Active Topic"
+
+#: .\topics\models.py:65
+msgid "🛑 爭議凍結"
+msgstr "🛑 Frozen (Disputed)"
+
+#: .\topics\models.py:66
+msgid "❌ 已證偽"
+msgstr "❌ Disproven"
+
+#: .\topics\models.py:97
+msgid "✅ 作為支持論據"
+msgstr "✅ As Supporting Argument"
+
+#: .\topics\models.py:98
+msgid "❌ 作為反駁觀點"
+msgstr "❌ As Opposing View"
+
+#: .\topics\models.py:99
+msgid "🔗 延伸為子議題"
+msgstr "🔗 Extended as Sub-topic"
+
+#: .\topics\models.py:124
+msgid "👨‍⚖️ 徵召陪審員中"
+msgstr "👨‍⚖️ Recruiting Jurors"
+
+#: .\topics\models.py:125
+msgid "⚖️ 審議中"
+msgstr "⚖️ Deliberating"
+
+#: .\topics\models.py:126
+msgid "🏁 已結案"
+msgstr "🏁 Concluded"
+
+#: .\topics\models.py:136
+msgid "等待結果"
+msgstr "Pending"
+
+#: .\topics\models.py:137
+msgid "有罪 (維持凍結/刪除)"
+msgstr "Guilty (Maintain Freeze/Delete)"
+
+#: .\topics\models.py:138
+msgid "無罪 (解凍/恢復)"
+msgstr "Innocent (Unfreeze/Restore)"
+
+#: .\topics\models.py:148 .\topics\templates\topics\court_vote.html:142
+msgid "有罪 (違規)"
+msgstr "Guilty (Violation)"
+
+#: .\topics\models.py:149 .\topics\templates\topics\court_vote.html:146
+msgid "無罪 (合規)"
+msgstr "Innocent (Compliant)"
+
+#: .\topics\models.py:165
+#, fuzzy
+#| msgid "社交互動"
+msgid "💬 社交互動"
+msgstr "Social"
+
+#: .\topics\models.py:166
+msgid "⚖️ 系統/司法"
+msgstr "⚖️ System/Judicial"
+
+#: .\topics\templates\base.html:109
+msgid "發起議題"
+msgstr "New Topic"
+
+#: .\topics\templates\base.html:110
+#: .\topics\templates\topics\court_index.html:4
+#: .\topics\templates\topics\court_vote.html:4
+msgid "眾議庭"
+msgstr "Jury Court"
+
+#: .\topics\templates\base.html:129
+msgid "登出"
+msgstr "Logout"
+
+#: .\topics\templates\base.html:133
+#: .\topics\templates\registration\login.html:4
+#: .\topics\templates\registration\login.html:14
+msgid "登錄"
+msgstr "Login"
+
+#: .\topics\templates\base.html:134
+#: .\topics\templates\registration\signup.html:4
+msgid "註冊"
+msgstr "Sign Up"
+
+#: .\topics\templates\base.html:156
+msgid "建議與反饋"
+msgstr "Feedback & Suggestions"
+
+#: .\topics\templates\registration\login.html:10
+msgid "登錄 Veritas"
+msgstr "Log In to Veritas"
+
+#: .\topics\templates\registration\login.html:17
+msgid "還沒有賬號？"
+msgstr "Don't have an account?"
+
+#: .\topics\templates\registration\login.html:17
+msgid "立即註冊"
+msgstr "Sign Up Now"
+
+#: .\topics\templates\registration\signup.html:10
+msgid "創建新賬號"
+msgstr "Create New Account"
+
+#: .\topics\templates\registration\signup.html:22
+msgid "註冊並登錄"
+msgstr "Sign Up & Log In"
+
+#: .\topics\templates\registration\signup.html:26
+msgid "已有賬號？"
+msgstr "Already have an account?"
+
+#: .\topics\templates\registration\signup.html:26
+msgid "去登錄"
+msgstr "Log In Here"
+
+#: .\topics\templates\topics\activate.html:4
+msgid "激活議題"
+msgstr "Activate Topic"
+
+#: .\topics\templates\topics\activate.html:11
+msgid "激活議題並展開討論"
+msgstr "Activate Topic & Expand Discussion"
+
+#: .\topics\templates\topics\activate.html:12
+msgid "將論據升級為獨立的公共知識節點"
+msgstr "Upgrade this argument into an independent public knowledge node"
+
+#: .\topics\templates\topics\activate.html:15
+msgid "您即將激活以下觀點，將其升級為一個獨立的公共議題："
+msgstr ""
+"You are about to activate the following viewpoint, upgrading it to an "
+"independent public topic:"
+
+#: .\topics\templates\topics\activate.html:21
+msgid "費用說明："
+msgstr "Cost Breakdown:"
+
+#: .\topics\templates\topics\activate.html:21
+msgid "此操作將消耗您"
+msgstr "This operation will cost you"
+
+#: .\topics\templates\topics\activate.html:21
+msgid "您必須提供激活此議題的理由或第一條論據。"
+msgstr ""
+"You must provide a reason or the first argument to activate this topic."
+
+#: .\topics\templates\topics\activate.html:26
+msgid "您的立場 (作為開題基調)："
+msgstr "Your Stance (As the opening tone):"
+
+#: .\topics\templates\topics\activate.html:28
+msgid "我支持這個觀點，並提供補充證據"
+msgstr "I support this viewpoint and will provide additional evidence"
+
+#: .\topics\templates\topics\activate.html:29
+msgid "我反對這個觀點，但認為值得討論"
+msgstr "I oppose this viewpoint, but believe it is worth discussing"
+
+#: .\topics\templates\topics\activate.html:32
+msgid "開題理由 / 第一條論據："
+msgstr "Opening Reason / First Argument:"
+
+#: .\topics\templates\topics\activate.html:38
+#: .\topics\templates\topics\create_topic.html:81
+msgid "引用來源鏈接"
+msgstr "Source Link:"
+
+#: .\topics\templates\topics\activate.html:44
+#: .\topics\templates\topics\create_topic.html:87
+msgid "無外部證據 (純邏輯推演)"
+msgstr "No External Evidence (Pure Logic)"
+
+#: .\topics\templates\topics\activate.html:45
+#: .\topics\templates\topics\create_topic.html:88
+msgid "單一信源 / 截圖 / 自媒體"
+msgstr "Single Source / Screenshot / Social Media"
+
+#: .\topics\templates\topics\activate.html:46
+#: .\topics\templates\topics\create_topic.html:89
+msgid "主流媒體 / 完整視頻 / 官方通報"
+msgstr "Mainstream Media / Full Video / Official Report"
+
+#: .\topics\templates\topics\activate.html:47
+#: .\topics\templates\topics\create_topic.html:90
+msgid "交叉驗證 / 學術論文 / 一手數據"
+msgstr "Cross-verified / Academic Paper / Primary Data"
+
+#: .\topics\templates\topics\activate.html:53
+#: .\topics\templates\topics\create_topic.html:95
+msgid ""
+"鐵腕規則：若選擇了 Level 1 及以上評級，但未填寫有效鏈接，系統將強制將其降級為"
+"「無證據」。"
+msgstr ""
+"Ironclad Rule: If a rating of Level 1 or higher is selected without a valid "
+"link, the system will forcefully downgrade it to 'No Evidence'."
+
+#: .\topics\templates\topics\activate.html:57
+msgid "確認激活"
+msgstr "Confirm Activation"
+
+#: .\topics\templates\topics\activate.html:58
+#: .\topics\templates\topics\includes\_topic_modals.html:148
+#: .\topics\templates\topics\includes\_topic_modals.html:191
+#: .\topics\templates\topics\settings.html:40
+msgid "取消"
+msgstr "Cancel"
+
+#: .\topics\templates\topics\court_denied.html:4
+msgid "無法進入眾議庭"
+msgstr "Access Denied - Jury Court"
+
+#: .\topics\templates\topics\court_denied.html:9
+msgid "訪問被拒絕"
+msgstr "Access Denied"
+
+#: .\topics\templates\topics\court_denied.html:12
+msgid "系統提示："
+msgstr "System Prompt:"
+
+#: .\topics\templates\topics\court_denied.html:17
+msgid "返回眾議庭廣場"
+msgstr "Return to Court Plaza"
+
+#: .\topics\templates\topics\court_empty.html:4
+msgid "法庭提示"
+msgstr "Court Notice"
+
+#: .\topics\templates\topics\court_empty.html:7
+msgid "提示"
+msgstr "Notice"
+
+#: .\topics\templates\topics\court_empty.html:12
+msgid "目前沒有待審理的案件。社區秩序良好！"
+msgstr "There are currently no pending cases. Community order is good!"
+
+#: .\topics\templates\topics\court_empty.html:15
+#: .\topics\templates\topics\create_topic.html:9
+#: .\topics\templates\topics\includes\_topic_header.html:3
+#: .\topics\templates\topics\search_result.html:17
+msgid "返回首頁"
+msgstr "Back to Home"
+
+#: .\topics\templates\topics\court_index.html:34
+msgid "眾議庭 (Jury Court)"
+msgstr "Jury Court"
+
+#: .\topics\templates\topics\court_index.html:35
+msgid "社區最高司法機構，由高信譽公民組成，負責裁定被舉報的議題是否違規。"
+msgstr ""
+"The community's highest judicial body, composed of highly reputable "
+"citizens, responsible for ruling whether reported topics are in violation."
+
+#: .\topics\templates\topics\court_index.html:40
+msgid "您的陪審員資格："
+msgstr "Your Juror Eligibility:"
+
+#: .\topics\templates\topics\court_index.html:42
+msgid "當前信譽分："
+msgstr "Current Reputation:"
+
+#: .\topics\templates\topics\court_index.html:42
+#: .\topics\templates\topics\court_index.html:113
+#: .\topics\templates\topics\court_index.html:115
+#: .\topics\templates\topics\court_index.html:142
+#: .\topics\templates\topics\court_index.html:144
+#: .\topics\templates\topics\index.html:255
+#: .\topics\templates\topics\profile.html:160
+#: .\topics\templates\topics\profile.html:161
+#: .\topics\templates\topics\profile.html:162
+#: .\topics\templates\topics\profile.html:167
+#: .\topics\templates\topics\profile.html:168
+#: .\topics\templates\topics\profile.html:169
+#: .\topics\templates\topics\public_profile.html:69
+msgid "分"
+msgstr "pts"
+
+#: .\topics\templates\topics\court_index.html:45
+msgid "入選條件："
+msgstr "Requirements:"
+
+
+msgid "信譽分排名前"
+msgstr "Reputation in the top"
+
+#: .\topics\templates\topics\court_index.html:48
+msgid "分)，或絕對分 ≥ 60 分 (且必須 > 50 分)。"
+msgstr "pts), or absolute score ≥ 60 (must be > 50)."
+
+#: .\topics\templates\topics\court_index.html:54
+#: .\topics\templates\topics\court_index.html:57
+msgid "抽取案件，履行陪審義務"
+msgstr "Draw Case & Fulfill Jury Duty"
+
+#: .\topics\templates\topics\court_index.html:55
+msgid "今日剩餘可審理次數:"
+msgstr "Remaining cases you can judge today:"
+
+#: .\topics\templates\topics\court_index.html:60
+msgid "您當前的信譽分未達到門檻，無法擔任陪審員。請多發表高質量觀點！"
+msgstr ""
+"Your current reputation does not meet the threshold to serve as a juror. "
+"Please publish more high-quality viewpoints!"
+
+#: .\topics\templates\topics\court_index.html:62
+msgid "您今日的陪審履職次數已達上限 (3次)，請明日再來。"
+msgstr ""
+"You have reached your daily limit for jury duty (3 times). Please come back "
+"tomorrow."
+
+#: .\topics\templates\topics\court_index.html:71
+msgid "判例廣場 (Case Law)"
+msgstr "Case Law Plaza"
+
+#: .\topics\templates\topics\court_index.html:76
+msgid "搜尋案情、當事人..."
+msgstr "Search cases, parties..."
+
+#: .\topics\templates\topics\court_index.html:83
+msgid "最新結案"
+msgstr "Latest Cases"
+
+#: .\topics\templates\topics\court_index.html:84
+msgid "高关注度判例"
+msgstr "Trending Cases"
+
+#: .\topics\templates\topics\court_index.html:100
+msgid "判決違規"
+msgstr "Ruled Violation"
+
+#: .\topics\templates\topics\court_index.html:102
+msgid "判決合規"
+msgstr "Ruled Compliant"
+
+#: .\topics\templates\topics\court_index.html:111
+msgid "原告指控"
+msgstr "Plaintiff's Allegations"
+
+#: .\topics\templates\topics\court_index.html:113
+#: .\topics\templates\topics\court_index.html:144
+#, fuzzy
+#| msgid "勝訴原告:"
+msgid "勝訴"
+msgstr "Winning Plaintiff(s):"
+
+#: .\topics\templates\topics\court_index.html:115
+#: .\topics\templates\topics\court_index.html:142
+msgid "敗訴"
+msgstr "Defeated"
+
+#: .\topics\templates\topics\court_index.html:140
+msgid "被告申訴"
+msgstr "Defendant's Appeal"
+
+#: .\topics\templates\topics\court_index.html:154
+msgid "無辯護"
+msgstr "No defense provided"
+
+#: .\topics\templates\topics\court_index.html:162
+msgid "陪審團判決意見"
+msgstr "Jury's Verdict & Opinions"
+
+#: .\topics\templates\topics\court_index.html:164
+#, fuzzy
+#| msgid "無罪:"
+msgid "無罪"
+msgstr "Innocent:"
+
+#: .\topics\templates\topics\court_index.html:165
+#, fuzzy
+#| msgid "有罪:"
+msgid "有罪"
+msgstr "Guilty:"
+
+#: .\topics\templates\topics\court_index.html:171
+msgid "支持被告 (無罪)"
+msgstr "Support Defendant (Not Guilty)"
+
+#: .\topics\templates\topics\court_index.html:176
+#: .\topics\templates\topics\court_index.html:190
+msgid "無意見"
+msgstr "No comment"
+
+#: .\topics\templates\topics\court_index.html:179
+#: .\topics\templates\topics\court_index.html:193
+msgid "無人投票"
+msgstr "No votes cast"
+
+#: .\topics\templates\topics\court_index.html:185
+msgid "支持原告 (有罪)"
+msgstr "Support Plaintiff (Guilty)"
+
+#: .\topics\templates\topics\court_index.html:209
+#: .\topics\templates\topics\court_index.html:218
+msgid "利益相關者（原告/被告/陪審員）須迴避"
+msgstr ""
+"Recusal required: Involved parties (Plaintiff/Defendant/Juror) cannot vote."
+
+#: .\topics\templates\topics\court_index.html:209
+#: .\topics\templates\topics\court_index.html:218
+msgid "您已表態"
+msgstr "You have already reviewed this"
+
+#: .\topics\templates\topics\court_index.html:211
+msgid "認同判決"
+msgstr "Fair Verdict"
+
+#: .\topics\templates\topics\court_index.html:220
+msgid "質疑判決"
+msgstr "Unfair Verdict"
+
+#: .\topics\templates\topics\court_index.html:228
+msgid "異議名單:"
+msgstr "Dissenters:"
+
+#: .\topics\templates\topics\court_index.html:232
+msgid "等"
+msgstr "and"
+
+#: .\topics\templates\topics\court_index.html:232
+msgid "人認為此案判決有失公允。"
+msgstr " others believe this verdict is unfair."
+
+#: .\topics\templates\topics\court_index.html:233
+msgid "認為此案判決有失公允。"
+msgstr " believe(s) this verdict is unfair."
+
+#: .\topics\templates\topics\court_index.html:247
+#: .\topics\templates\topics\index.html:170
+#: .\topics\templates\topics\tag_feed.html:69
+msgid "首頁"
+msgstr "First"
+
+#: .\topics\templates\topics\court_index.html:248
+#: .\topics\templates\topics\index.html:171
+#: .\topics\templates\topics\index.html:226
+#: .\topics\templates\topics\tag_feed.html:70
+msgid "上一頁"
+msgstr "Prev"
+
+#: .\topics\templates\topics\court_index.html:252
+#: .\topics\templates\topics\index.html:175
+#: .\topics\templates\topics\index.html:229
+#: .\topics\templates\topics\tag_feed.html:74
+#, python-format
+msgid "第 %(page)s 頁 / 共 %(total)s 頁"
+msgstr "Page %(page)s of %(total)s"
+
+#: .\topics\templates\topics\court_index.html:256
+#: .\topics\templates\topics\index.html:179
+#: .\topics\templates\topics\index.html:232
+#: .\topics\templates\topics\tag_feed.html:78
+msgid "下一頁"
+msgstr "Next"
+
+#: .\topics\templates\topics\court_index.html:257
+#: .\topics\templates\topics\index.html:180
+#: .\topics\templates\topics\tag_feed.html:79
+msgid "尾頁"
+msgstr "Last"
+
+#: .\topics\templates\topics\court_index.html:264
+#, fuzzy
+#| msgid "沒有找到匹配的議題。"
+msgid "沒有找到與「"
+msgstr "No matching topics found."
+
+#: .\topics\templates\topics\court_index.html:264
+msgid "」相符的判例。"
+msgstr "'."
+
+#: .\topics\templates\topics\court_index.html:266
+msgid "暫無結案記錄。"
+msgstr "No concluded cases yet."
+
+#: .\topics\templates\topics\court_vote.html:4
+msgid "審理中"
+msgstr "Deliberating"
+
+#: .\topics\templates\topics\court_vote.html:8
+msgid "返回廣場"
+msgstr "Back to Court Plaza"
+
+#: .\topics\templates\topics\court_vote.html:12
+msgid "案件編號"
+msgstr "Case No."
+
+#: .\topics\templates\topics\court_vote.html:13
+msgid "等待裁決:"
+msgstr "Pending Verdict:"
+
+#: .\topics\templates\topics\court_vote.html:17
+msgid "案情陳述"
+msgstr "Statement of Facts"
+
+#: .\topics\templates\topics\court_vote.html:18
+msgid ""
+"此議題被社區用戶標記為存在程序性違規，現已被系統強制凍結。請審閱下方內容，秉"
+"持客觀、理性的原則，判斷標記是否屬實。"
+msgstr ""
+"This topic has been flagged by community users for procedural violations and "
+"is currently frozen. Please review the content below and judge objectively "
+"whether the flags are valid."
+
+#: .\topics\templates\topics\court_vote.html:24
+#: .\topics\templates\topics\includes\_topic_header.html:46
+msgid "AI 存疑:"
+msgstr "Flagged by AI:"
+
+#: .\topics\templates\topics\court_vote.html:31
+msgid "被告自稱證據評級:"
+msgstr "Defendant's Claimed Evidence Rating:"
+
+#: .\topics\templates\topics\court_vote.html:32
+msgid "強"
+msgstr "Strong"
+
+#: .\topics\templates\topics\court_vote.html:33
+msgid "中"
+msgstr "Moderate"
+
+#: .\topics\templates\topics\court_vote.html:34
+msgid "弱"
+msgstr "Weak"
+
+#: .\topics\templates\topics\court_vote.html:35
+msgid "無外部證據"
+msgstr "No External Evidence"
+
+#: .\topics\templates\topics\court_vote.html:43
+msgid "點擊查驗其提供的證據來源"
+msgstr "Click to verify the provided source"
+
+#: .\topics\templates\topics\court_vote.html:47
+msgid "發布者: [身份已隱藏以確保客觀盲判]"
+msgstr "Publisher: [Identity Hidden to Ensure Objective Blind Judging]"
+
+#: .\topics\templates\topics\court_vote.html:53
+msgid "被告的申訴與反駁："
+msgstr "Defendant's Appeal & Rebuttal:"
+
+#: .\topics\templates\topics\court_vote.html:63
+msgid "原告提交的違規指控："
+msgstr "Violations alleged by the Plaintiff:"
+
+#: .\topics\templates\topics\court_vote.html:67
+msgid "邏輯謬誤:"
+msgstr "Logical Fallacy:"
+
+#: .\topics\templates\topics\court_vote.html:67
+#: .\topics\templates\topics\court_vote.html:68
+#: .\topics\templates\topics\court_vote.html:69
+#: .\topics\templates\topics\court_vote.html:70
+#: .\topics\templates\topics\court_vote.html:72
+msgid "次檢舉"
+msgstr "Flags"
+
+#: .\topics\templates\topics\court_vote.html:68
+msgid "定義不清:"
+msgstr "Ambiguous Definition:"
+
+#: .\topics\templates\topics\court_vote.html:69
+msgid "情緒引戰:"
+msgstr "Inflammatory:"
+
+#: .\topics\templates\topics\court_vote.html:70
+msgid "重複議題:"
+msgstr "Duplicate Topic:"
+
+#: .\topics\templates\topics\court_vote.html:72
+msgid "虛假證據評級:"
+msgstr "False Evidence Rating:"
+
+#: .\topics\templates\topics\court_vote.html:72
+msgid "(指控其提供的鏈接根本達不到其自稱的證據級別)"
+msgstr ""
+"(Accusation: The provided link does not meet the claimed evidence level)"
+
+#: .\topics\templates\topics\court_vote.html:79
+msgid "原告具體理由："
+msgstr "Plaintiff's Specific Grounds:"
+
+#: .\topics\templates\topics\court_vote.html:85
+#: .\topics\templates\topics\includes\_argument_cards.html:60
+#: .\topics\templates\topics\includes\_argument_cards.html:137
+msgid "邏輯謬誤"
+msgstr "Logical Fallacy"
+
+#: .\topics\templates\topics\court_vote.html:86
+#: .\topics\templates\topics\includes\_argument_cards.html:61
+#: .\topics\templates\topics\includes\_argument_cards.html:138
+msgid "定義不清"
+msgstr "Ambiguous Definition"
+
+#: .\topics\templates\topics\court_vote.html:87
+#: .\topics\templates\topics\includes\_argument_cards.html:62
+#: .\topics\templates\topics\includes\_argument_cards.html:139
+msgid "情緒引戰"
+msgstr "Inflammatory"
+
+#: .\topics\templates\topics\court_vote.html:88
+#: .\topics\templates\topics\includes\_argument_cards.html:63
+#: .\topics\templates\topics\includes\_argument_cards.html:140
+msgid "重複議題"
+msgstr "Duplicate Topic"
+
+#: .\topics\templates\topics\court_vote.html:89
+#, fuzzy
+#| msgid "虛假證據評級"
+msgid "虛假證據"
+msgstr "False Evidence Rating"
+
+#: .\topics\templates\topics\court_vote.html:103
+msgid "智庫參考卷宗 (相似度檢索)："
+msgstr "Think Tank Reference Files (Similarity Search):"
+
+#: .\topics\templates\topics\court_vote.html:105
+msgid "系統檢索到與該案高度相似的歷史發言："
+msgstr "The system has retrieved historical posts highly similar to this case:"
+
+#: .\topics\templates\topics\court_vote.html:115
+msgid "智庫未能在歷史卷宗中檢索到與此高度相似的內容。"
+msgstr ""
+"The Think Tank failed to find highly similar content in historical files."
+
+#: .\topics\templates\topics\court_vote.html:125
+msgid "敲下您的法槌"
+msgstr "Strike Your Gavel"
+
+#: .\topics\templates\topics\court_vote.html:126
+msgid "您的判決將直接決定雙方的信譽獎懲。請慎重投票。"
+msgstr ""
+"Your verdict will directly determine the reputation rewards/penalties for "
+"both parties. Please vote carefully."
+
+#: .\topics\templates\topics\court_vote.html:131
+msgid "您的判決意見 (選填)："
+msgstr "Your Judicial Opinion (Optional):"
+
+#: .\topics\templates\topics\court_vote.html:134
+msgid ""
+"作為陪審員，您可以留下判決的依據。結案後，這將成為公開判例的一部分供社區參"
+"考。"
+msgstr ""
+"As a juror, you may leave the rationale for your verdict. Upon case closure, "
+"this will become part of the public case law for community reference."
+
+#: .\topics\templates\topics\court_vote.html:136
+msgid "例如：原告指控的邏輯謬誤並不成立，被告只是在陳述客觀事實..."
+msgstr ""
+"e.g., The logical fallacy alleged by the plaintiff is invalid; the defendant "
+"is merely stating objective facts..."
+
+#: .\topics\templates\topics\court_vote.html:143
+msgid "維持凍結並扣分"
+msgstr "Maintain Freeze & Deduct Points"
+
+#: .\topics\templates\topics\court_vote.html:147
+msgid "駁回舉報並解凍"
+msgstr "Reject Report & Unfreeze"
+
+#: .\topics\templates\topics\court_vote.html:152
+msgid "迴避此案 (跳過)"
+msgstr "Recuse from Case (Skip)"
+
+#: .\topics\templates\topics\create_topic.html:4
+msgid "發起新議題"
+msgstr "Create New Topic"
+
+#: .\topics\templates\topics\create_topic.html:13
+msgid "發起新的公共議題"
+msgstr "Initiate a New Public Topic"
+
+#: .\topics\templates\topics\create_topic.html:14
+msgid "消耗 5 AP。您的議題將接受 AI 守門員的合規與查重檢測。"
+msgstr ""
+"Costs 5 AP. Your topic will undergo compliance and duplication checks by the "
+"AI Gatekeeper."
+
+#: .\topics\templates\topics\create_topic.html:19
+#: .\topics\templates\topics\includes\_topic_modals.html:112
+msgid "AI 守門員攔截報告"
+msgstr "AI Gatekeeper Interception Report"
+
+#: .\topics\templates\topics\create_topic.html:23
+msgid "檢測到高度相似的歷史議題："
+msgstr "Highly similar historical topics detected:"
+
+#: .\topics\templates\topics\create_topic.html:26
+#: .\topics\templates\topics\includes\_topic_header.html:70
+msgid "相似度:"
+msgstr "Similarity:"
+
+#: .\topics\templates\topics\create_topic.html:34
+msgid "內容合規性風險警告："
+msgstr "Content Compliance Risk Warning:"
+
+#: .\topics\templates\topics\create_topic.html:36
+msgid "不符合「完整陳述句」規範。"
+msgstr "Does not meet the 'complete statement' standard."
+
+#: .\topics\templates\topics\create_topic.html:37
+msgid "缺乏獨立性："
+msgstr "Lacks Independence:"
+
+#: .\topics\templates\topics\create_topic.html:37
+msgid "包含模糊指代詞，無法作為獨立節點。"
+msgstr "Contains ambiguous pronouns, cannot serve as an independent node."
+
+#: .\topics\templates\topics\create_topic.html:38
+msgid "檢測到惡意注入："
+msgstr "Malicious Injection Detected:"
+
+#: .\topics\templates\topics\create_topic.html:38
+msgid "試圖干擾 AI 裁判的指令。"
+msgstr "Attempting to interfere with the AI judge's instructions."
+
+#: .\topics\templates\topics\create_topic.html:39
+msgid "包含情緒宣洩或引戰詞彙。"
+msgstr "Contains emotional venting or inflammatory vocabulary."
+
+#: .\topics\templates\topics\create_topic.html:40
+msgid "存在邏輯漏洞："
+msgstr "Logical fallacy present:"
+
+#: .\topics\templates\topics\create_topic.html:42
+msgid "AI 簡評:"
+msgstr "AI Brief:"
+
+#: .\topics\templates\topics\create_topic.html:58
+#: .\topics\templates\topics\includes\_topic_modals.html:123
+msgid "免責確認："
+msgstr "Disclaimer:"
+
+#: .\topics\templates\topics\create_topic.html:58
+msgid "若強制發布，一旦被舉報並被法庭裁定違規，您將面臨"
+msgstr ""
+"If forced to publish, once reported and ruled a violation by the court, you "
+"will face a"
+
+#: .\topics\templates\topics\create_topic.html:58
+#: .\topics\templates\topics\profile.html:52
+msgid "信譽分"
+msgstr "Reputation"
+
+#: .\topics\templates\topics\create_topic.html:58
+msgid "重罰。"
+msgstr "heavy penalty."
+
+#: .\topics\templates\topics\create_topic.html:59
+#: .\topics\templates\topics\includes\_topic_modals.html:124
+msgid "無視警告，強制發布"
+msgstr "Ignore Warning & Force Post"
+
+#: .\topics\templates\topics\create_topic.html:65
+msgid "修改編輯區"
+msgstr "Modify Edit Area"
+
+#: .\topics\templates\topics\create_topic.html:65
+msgid "填寫議題內容"
+msgstr "Fill in Topic Content"
+
+#: .\topics\templates\topics\create_topic.html:70
+msgid "議題主張 (主論點)"
+msgstr "Topic Proposition (Main Argument)"
+
+#: .\topics\templates\topics\create_topic.html:71
+msgid "請使用完整的陳述句..."
+msgstr "Please use complete statements..."
+
+#: .\topics\templates\topics\create_topic.html:75
+msgid "補充一個支持證據 (可選)"
+msgstr "Add a supporting evidence (Optional)"
+
+#: .\topics\templates\topics\create_topic.html:100
+#: .\topics\templates\topics\includes\_topic_modals.html:149
+msgid "系統檢測中..."
+msgstr "System checking..."
+
+#: .\topics\templates\topics\create_topic.html:101
+msgid "重新提交檢測"
+msgstr "Resubmit for Check"
+
+#: .\topics\templates\topics\create_topic.html:101
+msgid "發布議題"
+msgstr "Publish Topic"
+
+#: .\topics\templates\topics\detail.html:122
+msgid "神經網絡翻譯中..."
+msgstr "Neural Network Translating..."
+
+#: .\topics\templates\topics\detail.html:144
+msgid "翻譯完成"
+msgstr "Translation Complete"
+
+#: .\topics\templates\topics\detail.html:158
+#, fuzzy
+#| msgid "Google 翻譯"
+msgid "翻譯"
+msgstr "Translate with Google"
+
+#: .\topics\templates\topics\detail.html:207
+#: .\topics\templates\topics\includes\_topic_graph.html:11
+#: .\topics\templates\topics\includes\_topic_header.html:11
+#: .\topics\templates\topics\includes\_topic_modals.html:65
+msgid "支持"
+msgstr "Support"
+
+#: .\topics\templates\topics\detail.html:207
+#: .\topics\templates\topics\includes\_topic_graph.html:12
+#: .\topics\templates\topics\includes\_topic_header.html:12
+#: .\topics\templates\topics\includes\_topic_modals.html:66
+msgid "反對"
+msgstr "Oppose"
+
+#: .\topics\templates\topics\detail.html:218
+msgid "獲讚"
+msgstr "Upvotes"
+
+#: .\topics\templates\topics\includes\_argument_cards.html:6
+msgid "支持證據"
+msgstr "Supporting Evidence"
+
+#: .\topics\templates\topics\includes\_argument_cards.html:14
+#: .\topics\templates\topics\includes\_argument_cards.html:91
+#: .\topics\templates\topics\includes\_topic_header.html:51
+msgid "弱證據"
+msgstr "Weak Evidence"
+
+#: .\topics\templates\topics\includes\_argument_cards.html:14
+#: .\topics\templates\topics\includes\_argument_cards.html:91
+msgid "已折疊 (點擊展開)"
+msgstr "Collapsed (Click to expand)"
+
+#: .\topics\templates\topics\includes\_argument_cards.html:23
+#: .\topics\templates\topics\includes\_argument_cards.html:100
+#: .\topics\templates\topics\index.html:105
+msgid "AI 存疑"
+msgstr "Flagged by AI"
+
+#: .\topics\templates\topics\includes\_argument_cards.html:25
+#: .\topics\templates\topics\includes\_argument_cards.html:102
+#: .\topics\templates\topics\includes\_topic_header.html:49
+msgid "強證據"
+msgstr "Strong Evidence"
+
+#: .\topics\templates\topics\includes\_argument_cards.html:26
+#: .\topics\templates\topics\includes\_argument_cards.html:103
+#: .\topics\templates\topics\includes\_topic_header.html:50
+msgid "中等證據"
+msgstr "Moderate Evidence"
+
+#: .\topics\templates\topics\includes\_argument_cards.html:27
+#: .\topics\templates\topics\includes\_argument_cards.html:104
+#: .\topics\templates\topics\includes\_topic_header.html:52
+msgid "無證據"
+msgstr "No Evidence"
+
+#: .\topics\templates\topics\includes\_argument_cards.html:29
+#: .\topics\templates\topics\includes\_argument_cards.html:106
+#: .\topics\templates\topics\includes\_topic_header.html:93
+#: .\topics\templates\topics\index.html:98
+#: .\topics\templates\topics\tag_feed.html:48
+msgid "已凍結"
+msgstr "Frozen (Contested)"
+
+#: .\topics\templates\topics\includes\_argument_cards.html:30
+#: .\topics\templates\topics\includes\_argument_cards.html:107
+#: .\topics\templates\topics\profile.html:114
+msgid "違規"
+msgstr "Violation"
+
+#: .\topics\templates\topics\includes\_argument_cards.html:51
+#: .\topics\templates\topics\includes\_argument_cards.html:128
+msgid "來源"
+msgstr "Source"
+
+#: .\topics\templates\topics\includes\_argument_cards.html:55
+#: .\topics\templates\topics\includes\_argument_cards.html:132
+msgid "更多操作"
+msgstr "More Actions"
+
+#: .\topics\templates\topics\includes\_argument_cards.html:58
+#: .\topics\templates\topics\includes\_argument_cards.html:135
+#: .\topics\templates\topics\includes\_topic_header.html:107
+msgid "升級為獨立議題 (-3 AP)"
+msgstr "Upgrade to Independent Topic (-3 AP)"
+
+#: .\topics\templates\topics\includes\_argument_cards.html:65
+#: .\topics\templates\topics\includes\_argument_cards.html:142
+msgid "虛假證據評級"
+msgstr "False Evidence Rating"
+
+#: .\topics\templates\topics\includes\_argument_cards.html:67
+#: .\topics\templates\topics\includes\_argument_cards.html:144
+msgid "分享此論據"
+msgstr "Share this argument"
+
+#: .\topics\templates\topics\includes\_argument_cards.html:78
+msgid "暫無支持論據"
+msgstr "No supporting arguments yet."
+
+#: .\topics\templates\topics\includes\_argument_cards.html:83
+msgid "反對觀點"
+msgstr "Opposing Views"
+
+#: .\topics\templates\topics\includes\_argument_cards.html:155
+#: .\topics\templates\topics\index.html:155
+msgid "暫無反對觀點"
+msgstr "No opposing views yet."
+
+#: .\topics\templates\topics\includes\_topic_graph.html:6
+msgid "議題知識圖譜 (The Web of Truth)"
+msgstr "Knowledge Graph (The Web of Truth)"
+
+#: .\topics\templates\topics\includes\_topic_graph.html:10
+msgid "當前議題"
+msgstr "Current Topic"
+
+#: .\topics\templates\topics\includes\_topic_graph.html:13
+msgid "延伸/被引用"
+msgstr "Extended / Cited"
+
+#: .\topics\templates\topics\includes\_topic_graph.html:14
+msgid "違規/凍結 (半透明)"
+msgstr "Violation / Frozen (Translucent)"
+
+#: .\topics\templates\topics\includes\_topic_graph.html:16
+msgid "跨語言共鳴"
+msgstr "Cross-language resonance detected!"
+
+#: .\topics\templates\topics\includes\_topic_graph.html:19
+msgid ""
+"提示：圓點大小代表話題獲讚數，游標懸停可查看完整標題，點擊即可穿越至該話題宇"
+"宙。"
+msgstr ""
+"Tip: Dot size represents upvotes. Hover to see the full title, click to "
+"travel to that topic's universe."
+
+#: .\topics\templates\topics\includes\_topic_header.html:7
+msgid "上下文歸屬："
+msgstr "Context:"
+
+#: .\topics\templates\topics\includes\_topic_header.html:7
+msgid "此議題是以下話題的論據："
+msgstr "This topic serves as an argument for:"
+
+#: .\topics\templates\topics\includes\_topic_header.html:22
+msgid "此議題已被爭議凍結"
+msgstr "This topic has been frozen due to disputes"
+
+#: .\topics\templates\topics\includes\_topic_header.html:23
+msgid "原因：檢測到大量程序性動議。討論已暫停。"
+msgstr "Reason: Massive procedural motions detected. Discussion is paused."
+
+#: .\topics\templates\topics\includes\_topic_header.html:34
+msgid "（僅發起人可以提交申訴）"
+msgstr "(Only the author can submit an appeal)"
+
+#: .\topics\templates\topics\includes\_topic_header.html:41
+msgid "議題 ID:"
+msgstr "Topic ID:"
+
+#: .\topics\templates\topics\includes\_topic_header.html:41
+msgid "發起人:"
+msgstr "Author:"
+
+#: .\topics\templates\topics\includes\_topic_header.html:54
+msgid "引用來源"
+msgstr "Source Link"
+
+#: .\topics\templates\topics\includes\_topic_header.html:68
+msgid "發現跨語言共鳴！"
+msgstr "Cross-language resonance detected!"
+
+#: .\topics\templates\topics\includes\_topic_header.html:70
+msgid "此議題在"
+msgstr "This topic has a highly similar discussion in the"
+
+#: .\topics\templates\topics\includes\_topic_header.html:70
+msgid "社區也有高度相似的討論"
+msgstr "community"
+
+#: .\topics\templates\topics\includes\_topic_header.html:73
+msgid "點擊查看"
+msgstr "View"
+
+#: .\topics\templates\topics\includes\_topic_header.html:79
+msgid "支持票"
+msgstr "Upvotes"
+
+#: .\topics\templates\topics\includes\_topic_header.html:80
+msgid "動議請求:"
+msgstr "Motions:"
+
+#: .\topics\templates\topics\includes\_topic_header.html:81
+msgid "反對票"
+msgstr "Downvotes"
+
+#: .\topics\templates\topics\includes\_topic_header.html:91
+msgid "狀態:"
+msgstr "Status:"
+
+#: .\topics\templates\topics\includes\_topic_header.html:92
+msgid "活躍討論中"
+msgstr "Active Discussion"
+
+#: .\topics\templates\topics\includes\_topic_header.html:94
+msgid "已被法庭證偽 (違規)"
+msgstr "Disproven by Court (Violation)"
+
+#: .\topics\templates\topics\includes\_topic_header.html:95
+msgid "僅作為父話題論據，尚未進行展開討論"
+msgstr "Exists only as an argument. Not yet expanded for discussion."
+
+#: .\topics\templates\topics\includes\_topic_header.html:99
+msgid "法庭已判無罪，免受程序性舉報"
+msgstr "Found innocent by court, immune from procedural motions."
+
+#: .\topics\templates\topics\includes\_topic_header.html:99
+msgid "已獲社區豁免權"
+msgstr "Community Immunity"
+
+#: .\topics\templates\topics\includes\_topic_header.html:105
+msgid "發表觀點"
+msgstr "Post Viewpoint"
+
+#: .\topics\templates\topics\includes\_topic_header.html:111
+msgid "舉報"
+msgstr "Report"
+
+#: .\topics\templates\topics\includes\_topic_header.html:115
+msgid "分享戰況"
+msgstr "Share"
+
+#: .\topics\templates\topics\includes\_topic_modals.html:57
+msgid "平行宇宙的共鳴"
+msgstr "Resonance from Parallel Universe"
+
+#: .\topics\templates\topics\includes\_topic_modals.html:76
+msgid "最高票支持"
+msgstr "Top Support"
+
+#: .\topics\templates\topics\includes\_topic_modals.html:78
+#: .\topics\templates\topics\includes\_topic_modals.html:84
+msgid "暫無"
+msgstr "None"
+
+#: .\topics\templates\topics\includes\_topic_modals.html:82
+msgid "最高票反對"
+msgstr "Top Oppose"
+
+#: .\topics\templates\topics\includes\_topic_modals.html:92
+msgid "站內一鍵翻譯"
+msgstr "In-place Translation"
+
+#: .\topics\templates\topics\includes\_topic_modals.html:95
+msgid "穿越蟲洞 (跳轉)"
+msgstr "Travel through Wormhole"
+
+#: .\topics\templates\topics\includes\_topic_modals.html:107
+msgid "參與討論"
+msgstr "Participate"
+
+#: .\topics\templates\topics\includes\_topic_modals.html:123
+msgid "強制發布將被打上 AI 存疑標籤，若被法庭判違規將重扣 10 分。"
+msgstr ""
+"Forced posting will be flagged by AI. If proven guilty in court, 10 "
+"reputation points will be deducted."
+
+#: .\topics\templates\topics\includes\_topic_modals.html:128
+msgid "編輯區："
+msgstr "Edit Area:"
+
+#: .\topics\templates\topics\includes\_topic_modals.html:128
+msgid "您可以在下方直接修改剛才的文字以修復 AI 指出的問題，然後重新提交檢測。"
+msgstr ""
+"You can modify your text below to fix the issues pointed out by AI, then "
+"resubmit."
+
+#: .\topics\templates\topics\includes\_topic_modals.html:135
+msgid "立場選擇："
+msgstr "Stance:"
+
+#: .\topics\templates\topics\includes\_topic_modals.html:136
+msgid "證據質量評級："
+msgstr "Evidence Rating:"
+
+#: .\topics\templates\topics\includes\_topic_modals.html:140
+msgid "引用來源鏈接："
+msgstr "Source Link:"
+
+#: .\topics\templates\topics\includes\_topic_modals.html:141
+msgid "(⚠️ 若未提供有效鏈接，證據評級將被系統強制降為「無證據」)"
+msgstr ""
+"(⚠️ If no valid link is provided, evidence rating will be forced to 'No "
+"Evidence')"
+
+#: .\topics\templates\topics\includes\_topic_modals.html:145
+msgid "您的理由："
+msgstr "Your Reason:"
+
+#: .\topics\templates\topics\includes\_topic_modals.html:150
+msgid "修改並重新檢測"
+msgstr "Modify & Resubmit"
+
+#: .\topics\templates\topics\includes\_topic_modals.html:150
+msgid "提交觀點"
+msgstr "Submit Viewpoint"
+
+#: .\topics\templates\topics\includes\_topic_modals.html:162
+msgid "提請程序性動議 (Flag for Review)"
+msgstr "File a Procedural Motion (Flag for Review)"
+
+#: .\topics\templates\topics\includes\_topic_modals.html:167
+msgid "發起代價："
+msgstr "Cost to File:"
+
+#: .\topics\templates\topics\includes\_topic_modals.html:167
+msgid "提請動議將立即扣除"
+msgstr "Filing a motion will immediately deduct"
+
+#: .\topics\templates\topics\includes\_topic_modals.html:168
+msgid "法庭判決："
+msgstr "Court Ruling:"
+
+#: .\topics\templates\topics\includes\_topic_modals.html:168
+msgid "若陪審團判您勝訴，您將獲信譽獎勵；若判定為惡意/濫用舉報，您將被重扣"
+msgstr ""
+"If the jury rules in your favor, you will receive reputation rewards; if "
+"deemed a malicious or abusive report, you will be heavily penalized by"
+
+#: .\topics\templates\topics\includes\_topic_modals.html:175
+msgid "違規類型："
+msgstr "Violation Type:"
+
+#: .\topics\templates\topics\includes\_topic_modals.html:177
+msgid "邏輯謬誤 (偷換概念、滑坡謬誤等)"
+msgstr "Logical Fallacy (Equivocation, Slippery Slope, etc.)"
+
+#: .\topics\templates\topics\includes\_topic_modals.html:178
+msgid "定義不清 (使用模糊詞彙、指代不明)"
+msgstr "Ambiguity (Vague Terms, Unclear Pronouns)"
+
+#: .\topics\templates\topics\includes\_topic_modals.html:179
+msgid "情緒引戰 (人身攻擊、純情緒發洩)"
+msgstr "Inflammatory (Ad Hominem, Pure Emotional Venting)"
+
+#: .\topics\templates\topics\includes\_topic_modals.html:180
+msgid "重複議題 (與現有節點高度重合)"
+msgstr "Duplicate Topic (Highly overlapping with existing nodes)"
+
+#: .\topics\templates\topics\includes\_topic_modals.html:181
+msgid "虛假證據評級 (連結失效或內容不符)"
+msgstr "False Evidence Rating (Broken link or mismatched content)"
+
+#: .\topics\templates\topics\includes\_topic_modals.html:186
+msgid "簡述理由 (選填，供陪審團參考)："
+msgstr "Brief Reason (Optional, for jury reference):"
+
+#: .\topics\templates\topics\includes\_topic_modals.html:187
+msgid "請指出具體哪裡存在邏輯漏洞或引戰言論，幫助陪審員快速定位問題..."
+msgstr ""
+"Please point out specific logical flaws or inflammatory remarks to help "
+"jurors quickly locate the issue..."
+
+#: .\topics\templates\topics\includes\_topic_modals.html:192
+msgid "確認提交動議"
+msgstr "Confirm & Submit Motion"
+
+#: .\topics\templates\topics\index.html:49
+msgid "基於邏輯與事實的公共議題網絡"
+msgstr "A public issue network built on logic and facts."
+
+#: .\topics\templates\topics\index.html:52
+msgid "搜索議題..."
+msgstr "Search topics..."
+
+#: .\topics\templates\topics\index.html:59
+msgid "熱門領域："
+msgstr "Trending Fields:"
+
+#: .\topics\templates\topics\index.html:78
+#: .\topics\templates\topics\index.html:285
+msgid "展開更多 ↓"
+msgstr "Show More ↓"
+
+#: .\topics\templates\topics\index.html:85
+msgid "熱門討論"
+msgstr "Hot Debates"
+
+#: .\topics\templates\topics\index.html:86
+msgid "最新動態"
+msgstr "Latest Activity"
+
+#: .\topics\templates\topics\index.html:87
+msgid "風雲榜"
+msgstr "Leaderboard"
+
+#: .\topics\templates\topics\index.html:100
+#: .\topics\templates\topics\tag_feed.html:50
+msgid "熱度"
+msgstr "Heat:"
+
+#: .\topics\templates\topics\index.html:135
+msgid "最高票支持:"
+msgstr "Top Support Argument:"
+
+#: .\topics\templates\topics\index.html:142
+msgid "暫無支持觀點"
+msgstr "No supporting arguments yet."
+
+#: .\topics\templates\topics\index.html:148
+msgid "最高票反對:"
+msgstr "Top Opposing Argument:"
+
+#: .\topics\templates\topics\index.html:162
+msgid "查看凍結詳情"
+msgstr "View Frozen Details"
+
+#: .\topics\templates\topics\index.html:162
+msgid "進入討論"
+msgstr "Enter Discussion"
+
+#: .\topics\templates\topics\index.html:185
+msgid "暫時沒有活躍議題，快去創建一個吧！"
+msgstr "No active topics found. Be the first to create one!"
+
+#: .\topics\templates\topics\index.html:196
+msgid "發布了新觀點"
+msgstr "published a new perspective"
+
+#: .\topics\templates\topics\index.html:201
+#, python-format
+msgid "%(time)s前"
+msgstr "%(time)s ago"
+
+#: .\topics\templates\topics\index.html:211
+msgid "獨立議題"
+msgstr "Independent Topic"
+
+#: .\topics\templates\topics\index.html:212
+msgid "補充論據"
+msgstr "Supporting Argument"
+
+#: .\topics\templates\topics\index.html:236
+msgid "社區還在沉睡中..."
+msgstr "The community is still asleep..."
+
+#: .\topics\templates\topics\index.html:244
+msgid "社區信譽排行榜"
+msgstr "Community Reputation Leaderboard"
+
+#: .\topics\templates\topics\index.html:245
+msgid "信譽分代表該用戶在社區中獲得的廣泛認可與客觀公正性。"
+msgstr ""
+"Reputation score represents the user's broad recognition and objectivity "
+"within the community."
+
+#: .\topics\templates\topics\index.html:259
+msgid "暫無用戶數據"
+msgstr "No user data available yet."
+
+#: .\topics\templates\topics\index.html:281
+msgid "收起 ↑"
+msgstr "Show Less ↑"
+
+#: .\topics\templates\topics\notifications.html:4
+msgid "通知中心"
+msgstr "Notifications"
+
+#: .\topics\templates\topics\notifications.html:25
+msgid "我的通知"
+msgstr "My Notifications"
+
+#: .\topics\templates\topics\notifications.html:26
+msgid "這裡記錄了您的社交互動與系統/法庭裁決的結果。"
+msgstr "This records your social interactions and system/court rulings."
+
+#: .\topics\templates\topics\notifications.html:30
+msgid "社交互動"
+msgstr "Social"
+
+#: .\topics\templates\topics\notifications.html:31
+msgid "系統與司法"
+msgstr "System & Court"
+
+#: .\topics\templates\topics\notifications.html:44
+msgid "暫無社交互動通知。"
+msgstr "No social notifications yet."
+
+#: .\topics\templates\topics\notifications.html:57
+msgid "暫無系統或司法通知。"
+msgstr "No system or court notifications yet."
+
+#: .\topics\templates\topics\profile.html:4
+msgid "個人中心"
+msgstr "My Profile"
+
+#: .\topics\templates\topics\profile.html:29
+msgid "設置"
+msgstr "Settings"
+
+#: .\topics\templates\topics\profile.html:31
+msgid "你好，"
+msgstr "Hello, "
+
+#: .\topics\templates\topics\profile.html:32
+msgid "歡迎回到理性世界。"
+msgstr "Welcome back to the world of reason."
+
+#: .\topics\templates\topics\profile.html:37
+msgid "我的曾用名:"
+msgstr "My Previous Names:"
+
+#: .\topics\templates\topics\profile.html:47
+msgid "今日剩餘精力"
+msgstr "Remaining AP Today"
+
+#: .\topics\templates\topics\profile.html:48
+msgid "消耗規則"
+msgstr "Usage Rules"
+
+#: .\topics\templates\topics\profile.html:53
+msgid "獎懲規則"
+msgstr "Reward/Penalty Rules"
+
+#: .\topics\templates\topics\profile.html:57
+msgid "發言貢獻"
+msgstr "Contributions"
+
+#: .\topics\templates\topics\profile.html:68
+msgid "我支持的觀點"
+msgstr "Supported Viewpoints"
+
+#: .\topics\templates\topics\profile.html:80
+msgid "已被扣除信譽分"
+msgstr "Reputation Deducted"
+
+#: .\topics\templates\topics\profile.html:85
+msgid "作者:"
+msgstr "Author:"
+
+#: .\topics\templates\topics\profile.html:89
+msgid "您還沒有支持過任何觀點。"
+msgstr "You haven't supported any viewpoints yet."
+
+#: .\topics\templates\topics\profile.html:96
+msgid "我的發言記錄"
+msgstr "My Activity Log"
+
+#: .\topics\templates\topics\profile.html:108
+msgid "活躍"
+msgstr "Active"
+
+#: .\topics\templates\topics\profile.html:110
+msgid "論據"
+msgstr "Argument"
+
+#: .\topics\templates\topics\profile.html:112
+msgid "凍結"
+msgstr "Frozen"
+
+#: .\topics\templates\topics\profile.html:119
+msgid "獲讚:"
+msgstr "Upvotes:"
+
+#: .\topics\templates\topics\profile.html:123
+msgid "您還沒有發表過任何觀點。"
+msgstr "You haven't published any viewpoints yet."
+
+#: .\topics\templates\topics\profile.html:136
+msgid "精力值 (AP) 規則"
+msgstr "Action Points (AP) Rules"
+
+#: .\topics\templates\topics\profile.html:138
+msgid ""
+"AP (Action Points) 是您在社區內活動的「體力」。每天午夜會自動重置為基準值 "
+"(10 + 信譽分加成)。"
+msgstr ""
+"AP (Action Points) is your 'stamina' for community activities. It resets "
+"every midnight to a base value (10 + reputation bonus)."
+
+#: .\topics\templates\topics\profile.html:140
+msgid "發起全新議題 / 提交申訴"
+msgstr "Create New Topic / Submit Appeal"
+
+#: .\topics\templates\topics\profile.html:141
+msgid "展開討論 (升級論據)"
+msgstr "Expand Discussion (Upgrade Argument)"
+
+#: .\topics\templates\topics\profile.html:142
+msgid "發表支持/反對論據 / 提起動議"
+msgstr "Post Support/Oppose Argument / File Motion"
+
+#: .\topics\templates\topics\profile.html:143
+msgid "為觀點投票 (點讚)"
+msgstr "Vote on Viewpoint (Upvote)"
+
+#: .\topics\templates\topics\profile.html:144
+msgid "完成一次陪審團審理"
+msgstr "Complete a Jury Trial"
+
+#: .\topics\templates\topics\profile.html:154
+msgid "信譽分 (Reputation) 規則"
+msgstr "Reputation Rules"
+
+#: .\topics\templates\topics\profile.html:156
+msgid ""
+"信譽分代表您在社區的公信力。它決定了您的每日 AP 上限以及是否擁有司法權限。"
+msgstr ""
+"Reputation represents your credibility in the community. It determines your "
+"daily AP limit and whether you have judicial privileges."
+
+#: .\topics\templates\topics\profile.html:158
+msgid "獲取途徑"
+msgstr "How to Earn"
+
+#: .\topics\templates\topics\profile.html:160
+msgid "觀點獲得他人支持"
+msgstr "Viewpoint supported by others"
+
+#: .\topics\templates\topics\profile.html:161
+msgid "成功舉報違規內容"
+msgstr "Successfully report violations"
+
+#: .\topics\templates\topics\profile.html:162
+msgid "申訴成功 (沉冤昭雪)"
+msgstr "Successful appeal (Exoneration)"
+
+#: .\topics\templates\topics\profile.html:165
+msgid "懲罰與連坐"
+msgstr "Penalties & Guilt by Association"
+
+#: .\topics\templates\topics\profile.html:167
+msgid "支持的觀點被判違規 (連坐)"
+msgstr "Supported viewpoint ruled as a violation (Association)"
+
+#: .\topics\templates\topics\profile.html:168
+msgid "惡意提起動議被駁回"
+msgstr "Malicious motion rejected"
+
+#: .\topics\templates\topics\profile.html:169
+msgid "自己的觀點被判違規 (熔斷)"
+msgstr "Own viewpoint ruled as a violation (Circuit Breaker)"
+
+#: .\topics\templates\topics\profile.html:172
+msgid "權限限制"
+msgstr "Permission Limits"
+
+
+#: .\topics\templates\topics\profile.html:174
+msgid "拒絕進入眾議庭"
+msgstr "Denied entry to Jury Court"
+
+#: .\topics\templates\topics\profile.html:175
+msgid "信譽分 < 50"
+msgstr "Reputation < 50"
+
+#: .\topics\templates\topics\profile.html:175
+msgid "每日扣減基礎 AP"
+msgstr "Daily base AP deduction"
+
+#: .\topics\templates\topics\profile.html:176
+msgid "信譽分 < 40"
+msgstr "Reputation < 40"
+
+#: .\topics\templates\topics\profile.html:176
+msgid "凍結舉報/動議權限"
+msgstr "Reporting/Motion privileges frozen"
+
+#: .\topics\templates\topics\public_profile.html:4
+msgid "的公開檔案"
+msgstr "'s Public Profile"
+
+#: .\topics\templates\topics\public_profile.html:25
+msgid "返回"
+msgstr "Back"
+
+#: .\topics\templates\topics\public_profile.html:30
+msgid "公民檔案"
+msgstr "Citizen Profile"
+
+#: .\topics\templates\topics\public_profile.html:30
+msgid "註冊於:"
+msgstr "Registered:"
+
+#: .\topics\templates\topics\public_profile.html:35
+msgid "曾用名:"
+msgstr "Previous Names:"
+
+#: .\topics\templates\topics\public_profile.html:45
+msgid "當前社區信譽分"
+msgstr "Current Community Reputation"
+
+#: .\topics\templates\topics\public_profile.html:50
+msgid "累計發表議題/論據"
+msgstr "Total Topics/Arguments Published"
+
+#: .\topics\templates\topics\public_profile.html:54
+msgid "被法庭判定違規次數"
+msgstr "Times ruled as a violation by the Court"
+
+#: .\topics\templates\topics\public_profile.html:59
+msgid "公開處罰記錄"
+msgstr "Public Penalty Ledger"
+
+#: .\topics\templates\topics\public_profile.html:61
+msgid ""
+"基於隱私保護原則，此處僅展示因擾亂社區秩序、惡意舉報或發表違規內容而產生的"
+"<strong>信用扣分記錄</strong>。點讚與加分記錄不予公開。"
+msgstr ""
+"Based on privacy principles, only <strong>reputation deduction records</"
+"strong> resulting from disrupting community order, malicious reporting, or "
+"posting violating content are displayed here. Upvotes and positive records "
+"are not public."
+
+#: .\topics\templates\topics\public_profile.html:77
+msgid "惡意提請動議，干擾社區秩序"
+msgstr "Malicious motion filed, disrupting community order"
+
+#: .\topics\templates\topics\public_profile.html:79
+msgid "支持的觀點被法庭判定違規 (連坐)"
+msgstr "Supported viewpoint ruled as a violation (Guilt by association)"
+
+#: .\topics\templates\topics\public_profile.html:81
+msgid "發布的議題觸發大量爭議動議，被強制熔斷"
+msgstr ""
+"Published topic triggered massive dispute motions, forced circuit breaker"
+
+#: .\topics\templates\topics\public_profile.html:83
+msgid "⚖️ 法庭終審裁定違規，申訴駁回 (實際 -10 扣分已在觸發熔斷時執行)"
+msgstr "⚖️ Final court ruling: Violation. Appeal rejected."
+
+#: .\topics\templates\topics\public_profile.html:90
+msgid "點此查看關聯案件詳情"
+msgstr "Click to view related case details"
+
+#: .\topics\templates\topics\public_profile.html:99
+msgid ""
+"該公民有歷史違規記錄或信譽受損，但由於發生在檔案系統升級前，具體案底已無法追"
+"溯。"
+msgstr ""
+"This citizen has historical violation records or damaged reputation, but due "
+"to occurring before the profile system upgrade, specific details cannot be "
+"traced."
+
+#: .\topics\templates\topics\public_profile.html:103
+msgid "記錄良好！該公民目前沒有任何違規扣分案底。"
+msgstr ""
+"Good record! This citizen currently has no penalty records for violations."
+
+#: .\topics\templates\topics\search_result.html:4
+msgid "搜索結果"
+msgstr "Search Results"
+
+#: .\topics\templates\topics\search_result.html:8
+msgid "搜索結果:"
+msgstr "Search Results:"
+
+#: .\topics\templates\topics\search_result.html:9
+#, python-format
+msgid "共找到 %(count)s 個相關議題"
+msgstr "Found %(count)s related topics"
+
+#: .\topics\templates\topics\search_result.html:14
+msgid "沒有找到匹配的議題。"
+msgstr "No matching topics found."
+
+#: .\topics\templates\topics\settings.html:4
+#: .\topics\templates\topics\settings.html:11
+msgid "個人設置"
+msgstr "Profile Settings"
+
+#: .\topics\templates\topics\settings.html:12
+msgid "自定義您在 Veritas 的公開身份"
+msgstr "Customize your public identity on Veritas"
+
+#: .\topics\templates\topics\settings.html:17
+msgid "改名冷卻中："
+msgstr "Name Change on Cooldown:"
+
+#: .\topics\templates\topics\settings.html:17
+msgid "為保證社區發言追溯的嚴肅性，限制每 30 天僅可修改一次暱稱。"
+msgstr ""
+"To ensure the seriousness of community statement traceability, nickname "
+"modifications are limited to once every 30 days."
+
+#: .\topics\templates\topics\settings.html:18
+#, python-format
+msgid "您還需要等待 <strong>%(days_left)s</strong> 天才能再次修改。"
+msgstr ""
+"You must wait <strong>%(days_left)s</strong> days before modifying it again."
+
+#: .\topics\templates\topics\settings.html:22
+msgid "社區提示："
+msgstr "Community Tip:"
+
+#: .\topics\templates\topics\settings.html:22
+msgid ""
+"修改暱稱後，您之前的名字將會永久展示在您的「曾用名」檔案中，無法隱藏。請謹慎"
+"操作。"
+msgstr ""
+"After modifying your nickname, your previous name will be permanently "
+"displayed in your 'Previous Names' profile and cannot be hidden. Please "
+"proceed with caution."
+
+#: .\topics\templates\topics\settings.html:30
+msgid "匿名顯示 ID (暱稱)"
+msgstr "Display ID (Nickname)"
+
+#: .\topics\templates\topics\settings.html:42
+#: .\topics\templates\topics\settings.html:44
+msgid "保存設置"
+msgstr "Save Settings"
+
+#: .\topics\templates\topics\tag_feed.html:4
+msgid "標籤檢索"
+msgstr "Tag Feed"
+
+#: .\topics\templates\topics\tag_feed.html:31
+#, python-format
+msgid "共檢索到 %(count)s 個相關議題"
+msgstr "Found %(count)s topics under this tag"
+
+#: .\topics\templates\topics\tag_feed.html:36
+msgid "按熱度排序"
+msgstr "Sort by Heat"
+
+#: .\topics\templates\topics\tag_feed.html:37
+msgid "按時間排序"
+msgstr "Sort by Date"
+
+#: .\topics\templates\topics\tag_feed.html:84
+msgid "這個標籤下暫時沒有議題。"
+msgstr "No topics found under this tag yet."
+
+#: .\topics\templatetags\notif_tags.py:14
+#, python-format
+msgid ""
+"⚖️ 【连坐扣分】您曾支持的議題「%(title_snippet)s」被法庭裁定違規。信譽分 "
+"-1.0。"
+msgstr ""
+"⚖️ [Guilt by Association] The topic \"%(title_snippet)s\" you supported was "
+"ruled a violation. Reputation -1.0."
+
+#: .\topics\templatetags\notif_tags.py:15
+#, python-format
+msgid ""
+"🎖️ 【舉報成功】您舉報的議題「%(title_snippet)s」被裁定違規。信譽分 +1.0。"
+msgstr ""
+"🎖️ [Successful Report] The topic \"%(title_snippet)s\" you reported was ruled "
+"a violation. Reputation +1.0."
+
+#: .\topics\templatetags\notif_tags.py:16
+#, python-format
+msgid "❌ 【申訴駁回】您的議題「%(title_snippet)s」被維持凍結，請謹慎發言。"
+msgstr ""
+"❌ [Appeal Rejected] Your topic \"%(title_snippet)s\" remains frozen. Please "
+"speak carefully."
+
+#: .\topics\templatetags\notif_tags.py:17
+#, python-format
+msgid ""
+"🎉 【沉冤昭雪】您的議題「%(title_snippet)s」已獲平反！信譽分恢復 +10.0，退還 "
+"5 AP。"
+msgstr ""
+"🎉 [Exonerated] Your topic \"%(title_snippet)s\" has been vindicated! "
+"Reputation restored +10.0, 5 AP refunded."
+
+#: .\topics\templatetags\notif_tags.py:18
+#, python-format
+msgid ""
+"⚠️ 【惡意舉報】您舉報的議題「%(title_snippet)s」被法庭裁定合規。信譽分 -5.0。"
+msgstr ""
+"⚠️ [Malicious Report] The topic \"%(title_snippet)s\" you reported was ruled "
+"compliant. Reputation -5.0."
+
+#: .\topics\templatetags\notif_tags.py:19
+#, python-format
+msgid "🛡️ 【虛驚一場】您支持的議題「%(title_snippet)s」已勝訴並解凍。"
+msgstr ""
+"🛡️ [False Alarm] The topic \"%(title_snippet)s\" you supported won the case "
+"and is unfrozen."
+
+#: .\topics\templatetags\notif_tags.py:20
+#, python-format
+msgid ""
+"🛑 【強制熔斷】您的議題「%(title_snippet)s」收到大量爭議舉報，已被系統強制凍"
+"結且扣除 10 信譽分。如遇惡意舉報，請前往議題頁面提交申訴！"
+msgstr ""
+"🛑 [Forced Circuit Breaker] Your topic \"%(title_snippet)s\" received a "
+"massive number of dispute reports. It has been forcefully frozen and 10 "
+"reputation points have been deducted. If this is a malicious report, please "
+"submit an appeal on the topic page!"
+
+#: .\topics\templatetags\notif_tags.py:21
+#, python-format
+msgid ""
+"🛑 【強制熔斷】您的議題「%(title_snippet)s」已被強制凍結且扣除 10 信譽分。"
+msgstr ""
+"🛑 [Forced Circuit Breaker] Your topic \"%(title_snippet)s\" has been "
+"forcefully frozen and 10 reputation points have been deducted."
+
+#: .\topics\views\court.py:321
+#, python-format
+msgid ""
+"您目前的信譽分為 %(rep)s。進入眾議庭需要滿足：信譽分達到 60 分，或排名前 "
+"30%% (當前動態門檻: %(threshold)s 分)。"
+msgstr ""
+"Your current reputation is %(rep)s. To enter the Jury Court, you must reach "
+"60 pts, or rank in the top 30%% (current dynamic threshold: %(threshold)s "
+"pts)."
+
+#: .\topics\views\court.py:328
+msgid "您今日的陪審履職次數已達上限 (3次)。請明天再來。"
+msgstr ""
+"You have reached your daily limit for jury duty (3 times). Please come back "
+"tomorrow."
+
+
+
+#~ msgid "被告 (維持凍結):"
+#~ msgstr "Defendant (Maintain Freeze):"
+
+#~ msgid "被告 (沉冤昭雪):"
+#~ msgstr "Defendant (Exonerated):"
+
+#~ msgid "恢復"
+#~ msgstr "Restored"
+
+#~ msgid "敗訴原告 (惡意舉報):"
+#~ msgstr "Losing Plaintiff (Malicious Report):"
+
+#~ msgid "陪審團票數"
+#~ msgstr "Jury Votes"
+
+#~ msgid "提交申訴 (-5 AP)"
+#~ msgstr "Submit Appeal (-5 AP)"
+
+#~ msgid "發現此主議題違規？提起動議需消耗"
+#~ msgstr "Found a violation? Filing a motion costs"
+
+#~ msgid ""
+#~ "。如果陪審團最終判決成立，您將獲得信譽分獎勵；如果是惡意舉報，將扣除大量信"
+#~ "譽分。"
+#~ msgstr ""
+#~ ". If the jury finds it guilty, you will be rewarded with reputation "
+#~ "points; if it is a malicious report, points will be deducted heavily."
+
+#~ msgid "這裡記錄了系統結算、信譽獎懲和法庭裁決的結果。"
+#~ msgstr ""
+#~ "This records system settlements, reputation rewards/penalties, and court "
+#~ "rulings."
+
+#~ msgid "暫無任何通知。"
+#~ msgstr "No notifications yet."
+
+msgid "當前動態門檻為"
+msgstr "current dynamic threshold is"

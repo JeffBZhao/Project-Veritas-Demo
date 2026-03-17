@@ -1,0 +1,157 @@
+{% load i18n %}
+
+<div class="grid">
+    <!-- 支持方 -->
+    <div>
+        <h4 style="color: #27ae60;">✅ {% trans "支持證據" %}</h4>
+        {% if supports %}
+            {% for rel in supports %}
+                <div class="card-base {% if rel.source.status == 'FROZEN' %}card-frozen{% else %}card-support{% endif %} {% if rel.source.evidence_level == 1 %}card-level-1{% elif rel.source.evidence_level == 3 %}card-level-3{% endif %}">
+                    
+                    {% if rel.source.evidence_level == 1 %}
+                    <details>
+                        <summary style="color: #888; font-size: 0.85em; cursor: pointer; padding-bottom: 5px; outline: none;">
+                            <span class="evidence-badge ev-badge-1">🥉 {% trans "弱證據" %}</span> {% trans "已折疊 (點擊展開)" %}
+                        </summary>
+                        <div style="margin-top: 10px; opacity: 0.85;">
+                    {% endif %}
+
+                    <div style="display: flex; justify-content: space-between; align-items: start;">
+                        <div style="padding-right: 15px;">
+                            <strong><a href="{% url 'topic_detail' rel.source.id %}" style="color: #333;">{{ rel.source.title }}</a></strong>
+                            
+                            {% if rel.source.ai_warning %} <span style="font-size: 0.7em; background-color: #fff3cd; color: #856404; padding: 2px 4px; border-radius: 4px;" title="{{ rel.source.ai_warning }}">🤖 {% trans "AI 存疑" %}</span> {% endif %}
+                            
+                            {% if rel.source.evidence_level == 3 %} <span class="evidence-badge ev-badge-3">🥇 {% trans "強證據" %}</span>
+                            {% elif rel.source.evidence_level == 2 %} <span class="evidence-badge ev-badge-2">🥈 {% trans "中等證據" %}</span>
+                            {% elif rel.source.evidence_level == 0 %} <span class="evidence-badge ev-badge-0">🚫 {% trans "無證據" %}</span> {% endif %}
+                            
+                            {% if rel.source.status == 'FROZEN' %} <span class="frozen-warning">🛑 {% trans "已凍結" %}</span>
+                            {% elif rel.source.status == 'DISPROVEN' %} <span class="frozen-warning" style="color: #7f8c8d;">❌ {% trans "違規" %}</span>
+                            {% elif rel.source.status == 'ACTIVE' %}
+                                <div style="display: flex; align-items: center; margin-top: 6px;">
+                                    <div class="mini-stats-container">
+                                        {% widthratio rel.source.total_support_score rel.source.total_support_score|add:rel.source.total_oppose_score|default:1 100 as sub_pct %}
+                                        <div class="stats-bar-support" style="width: {{ sub_pct }}%;"></div>
+                                        <div class="stats-bar-oppose" style="flex-grow: 1;"></div>
+                                    </div>
+                                    <span class="mini-label">{{ rel.source.total_support_score }} vs {{ rel.source.total_oppose_score }}</span>
+                                </div>
+                            {% endif %}
+                        </div>
+                        <div style="text-align: center; min-width: 60px;">
+                            {% if rel.source.status == 'ACTIVE' or rel.source.status == 'ARGUMENT' %}
+                                <a href="{% url 'topic_vote' rel.source.id 'up' %}" role="button" class="outline vote-btn" style="padding: 2px 8px; font-size: 0.8em; border-color: #2ecc71; color: #2ecc71;">▲ {{ rel.source.upvotes }}</a>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px;">
+                        <div>
+                            <small style="color: #888;">by <a href="{% url 'public_profile' rel.source.author.id %}" style="color: inherit;">{{ rel.source.author.display_id }}</a> • <time class="local-time" datetime="{{ rel.source.created_at|date:'c' }}">{{ rel.source.created_at|date:"Y-m-d H:i" }} (UTC)</time></small>
+                            {% if rel.source.source_url %} <a href="{{ rel.source.source_url }}" target="_blank" class="source-link">🔗 {% trans "來源" %}</a> {% endif %}
+                        </div>
+                        {% if rel.source.status == 'ACTIVE' or rel.source.status == 'ARGUMENT' %}
+                            <details class="sub-actions">
+                                <summary title="{% trans '更多操作' %}">⚙️</summary>
+                                <div class="sub-actions-menu">
+                                    {% if rel.source.status != 'ACTIVE' %}
+                                        <a href="{% url 'topic_activate' rel.source.id %}" class="menu-blue">🚀 {% trans "升級為獨立議題 (-3 AP)" %}</a>
+                                    {% endif %}
+                                    <a href="#" onclick="openMotionModal({{ rel.source.id }}, 'fallacy'); return false;" class="menu-orange">🧠 {% trans "邏輯謬誤" %} ({{ rel.source.motion_fallacy }})</a>
+                                    <a href="#" onclick="openMotionModal({{ rel.source.id }}, 'ambiguous'); return false;" class="menu-yellow">😶‍🌫️ {% trans "定義不清" %} ({{ rel.source.motion_ambiguous }})</a>
+                                    <a href="#" onclick="openMotionModal({{ rel.source.id }}, 'inflammatory'); return false;" class="menu-red">🔥 {% trans "情緒引戰" %} ({{ rel.source.motion_inflammatory }})</a>
+                                    <a href="#" onclick="openMotionModal({{ rel.source.id }}, 'duplicate'); return false;" class="menu-gray">♻️ {% trans "重複議題" %} ({{ rel.source.motion_duplicate }})</a>
+                                    {% if rel.source.evidence_level > 1 %}
+                                        <a href="#" onclick="openMotionModal({{ rel.source.id }}, 'false_evidence'); return false;" class="menu-purple">🤥 {% trans "虛假證據評級" %} ({{ rel.source.motion_false_evidence }})</a>
+                                    {% endif %}
+                                    <a href="#" onclick="generateArgShareCard(this, '{{ rel.source.id }}', '{{ rel.source.title|escapejs }}', {{ rel.source.upvotes }}, 'SUPPORT', {{ forloop.counter }}); return false;" style="color: #10b981; border-top: 1px solid #eee; margin-top: 4px; padding-top: 8px;">📸 {% trans "分享此論據" %}</a>
+                                </div>
+                            </details>
+                        {% endif %}
+                    </div>
+
+                    {% if rel.source.evidence_level == 1 %}
+                        </div></details>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        {% else %} <small style="color: #aaa;">{% trans "暫無支持論據" %}</small> {% endif %}
+    </div>
+
+    <!-- 反對方 -->
+    <div>
+        <h4 style="color: #e74c3c;">❌ {% trans "反對觀點" %}</h4>
+        {% if opposes %}
+            {% for rel in opposes %}
+                <div class="card-base {% if rel.source.status == 'FROZEN' %}card-frozen{% else %}card-oppose{% endif %} {% if rel.source.evidence_level == 1 %}card-level-1{% elif rel.source.evidence_level == 3 %}card-level-3{% endif %}">
+                    
+                    {% if rel.source.evidence_level == 1 %}
+                    <details>
+                        <summary style="color: #888; font-size: 0.85em; cursor: pointer; padding-bottom: 5px; outline: none;">
+                            <span class="evidence-badge ev-badge-1">🥉 {% trans "弱證據" %}</span> {% trans "已折疊 (點擊展開)" %}
+                        </summary>
+                        <div style="margin-top: 10px; opacity: 0.85;">
+                    {% endif %}
+
+                    <div style="display: flex; justify-content: space-between; align-items: start;">
+                        <div style="padding-right: 15px;">
+                            <strong><a href="{% url 'topic_detail' rel.source.id %}" style="color: #333;">{{ rel.source.title }}</a></strong>
+                            
+                            {% if rel.source.ai_warning %} <span style="font-size: 0.7em; background-color: #fff3cd; color: #856404; padding: 2px 4px; border-radius: 4px;" title="{{ rel.source.ai_warning }}">🤖 {% trans "AI 存疑" %}</span> {% endif %}
+                            
+                            {% if rel.source.evidence_level == 3 %} <span class="evidence-badge ev-badge-3">🥇 {% trans "強證據" %}</span>
+                            {% elif rel.source.evidence_level == 2 %} <span class="evidence-badge ev-badge-2">🥈 {% trans "中等證據" %}</span> 
+                            {% elif rel.source.evidence_level == 0 %} <span class="evidence-badge ev-badge-0">🚫 {% trans "無證據" %}</span> {% endif %}
+                            
+                            {% if rel.source.status == 'FROZEN' %} <span class="frozen-warning">🛑 {% trans "已凍結" %}</span>
+                            {% elif rel.source.status == 'DISPROVEN' %} <span class="frozen-warning" style="color: #7f8c8d;">❌ {% trans "違規" %}</span>
+                            {% elif rel.source.status == 'ACTIVE' %}
+                                <div style="display: flex; align-items: center; margin-top: 6px;">
+                                    <div class="mini-stats-container">
+                                        {% widthratio rel.source.total_support_score rel.source.total_support_score|add:rel.source.total_oppose_score|default:1 100 as sub_pct %}
+                                        <div class="stats-bar-support" style="width: {{ sub_pct }}%;"></div>
+                                        <div class="stats-bar-oppose" style="flex-grow: 1;"></div>
+                                    </div>
+                                    <span class="mini-label">{{ rel.source.total_support_score }} vs {{ rel.source.total_oppose_score }}</span>
+                                </div>
+                            {% endif %}
+                        </div>
+                        <div style="text-align: center; min-width: 60px;">
+                            {% if rel.source.status == 'ACTIVE' or rel.source.status == 'ARGUMENT' %}
+                                <a href="{% url 'topic_vote' rel.source.id 'up' %}" role="button" class="outline vote-btn" style="padding: 2px 8px; font-size: 0.8em; border-color: #e74c3c; color: #e74c3c;">▲ {{ rel.source.upvotes }}</a>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px;">
+                        <div>
+                            <small style="color: #888;">by <a href="{% url 'public_profile' rel.source.author.id %}" style="color: inherit;">{{ rel.source.author.display_id }}</a> • <time class="local-time" datetime="{{ rel.source.created_at|date:'c' }}">{{ rel.source.created_at|date:"Y-m-d H:i" }} (UTC)</time></small>
+                            {% if rel.source.source_url %} <a href="{{ rel.source.source_url }}" target="_blank" class="source-link">🔗 {% trans "來源" %}</a> {% endif %}
+                        </div>
+                        {% if rel.source.status == 'ACTIVE' or rel.source.status == 'ARGUMENT' %}
+                            <details class="sub-actions">
+                                <summary title="{% trans '更多操作' %}">⚙️</summary>
+                                <div class="sub-actions-menu">
+                                    {% if rel.source.status != 'ACTIVE' %}
+                                        <a href="{% url 'topic_activate' rel.source.id %}" class="menu-blue">🚀 {% trans "升級為獨立議題 (-3 AP)" %}</a>
+                                    {% endif %}
+                                    <a href="#" onclick="openMotionModal({{ rel.source.id }}, 'fallacy'); return false;" class="menu-orange">🧠 {% trans "邏輯謬誤" %} ({{ rel.source.motion_fallacy }})</a>
+                                    <a href="#" onclick="openMotionModal({{ rel.source.id }}, 'ambiguous'); return false;" class="menu-yellow">😶‍🌫️ {% trans "定義不清" %} ({{ rel.source.motion_ambiguous }})</a>
+                                    <a href="#" onclick="openMotionModal({{ rel.source.id }}, 'inflammatory'); return false;" class="menu-red">🔥 {% trans "情緒引戰" %} ({{ rel.source.motion_inflammatory }})</a>
+                                    <a href="#" onclick="openMotionModal({{ rel.source.id }}, 'duplicate'); return false;" class="menu-gray">♻️ {% trans "重複議題" %} ({{ rel.source.motion_duplicate }})</a>
+                                    {% if rel.source.evidence_level > 1 %}
+                                        <a href="#" onclick="openMotionModal({{ rel.source.id }}, 'false_evidence'); return false;" class="menu-purple">🤥 {% trans "虛假證據評級" %} ({{ rel.source.motion_false_evidence }})</a>
+                                    {% endif %}
+                                    <a href="#" onclick="generateArgShareCard(this, '{{ rel.source.id }}', '{{ rel.source.title|escapejs }}', {{ rel.source.upvotes }}, 'OPPOSE', {{ forloop.counter }}); return false;" style="color: #ef4444; border-top: 1px solid #eee; margin-top: 4px; padding-top: 8px;">📸 {% trans "分享此論據" %}</a>
+                                </div>
+                            </details>
+                        {% endif %}
+                    </div>
+
+                    {% if rel.source.evidence_level == 1 %}
+                        </div></details>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        {% else %} <small style="color: #aaa;">{% trans "暫無反對觀點" %}</small> {% endif %}
+    </div>
+</div>

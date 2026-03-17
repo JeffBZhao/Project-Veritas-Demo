@@ -1,0 +1,204 @@
+{% load i18n %}
+
+<!-- ✅ 隱藏的分享卡片畫布 (主話題) -->
+<div id="share-card-wrapper" style="position: fixed; left: -9999px; top: -9999px; width: 1080px; background: #0f172a; padding: 60px; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: white; box-sizing: border-box; background-image: radial-gradient(circle at 0% 0%, rgba(16, 185, 129, 0.15) 0%, transparent 50%), radial-gradient(circle at 100% 100%, rgba(239, 68, 68, 0.15) 0%, transparent 50%); overflow: hidden;">
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid rgba(51, 65, 85, 0.5); padding-bottom: 20px; margin-bottom: 40px;">
+        <div style="font-size: 36px; font-weight: 900; color: #e2e8f0; letter-spacing: 4px;">VERITAS</div>
+        <div style="font-size: 24px; color: #94a3b8; font-style: italic;">Make the World Make Sense Again.</div>
+    </div>
+    <div style="font-size: 56px; font-weight: 800; line-height: 1.4; margin-bottom: 50px; color: #f8fafc; text-shadow: 0 4px 15px rgba(0,0,0,0.5);">
+        {{ topic.title }}
+    </div>
+    <div style="display: flex; justify-content: space-between; font-size: 32px; font-weight: bold; margin-bottom: 15px;">
+        <span style="color: #10b981; text-shadow: 0 0 10px rgba(16,185,129,0.5);">{{ stats.support_votes }} SUPPORT</span>
+        <span style="color: #ef4444; text-shadow: 0 0 10px rgba(239,68,68,0.5);">{{ stats.oppose_votes }} OPPOSE</span>
+    </div>
+    <div style="display: flex; height: 30px; border-radius: 15px; overflow: hidden; background: #1e293b; margin-bottom: 60px; box-shadow: 0 0 20px rgba(0,0,0,0.5);">
+        {% widthratio stats.support_votes stats.support_votes|add:stats.oppose_votes|default:1 100 as share_support_pct %}
+        <div style="width: {{ share_support_pct }}%; background: linear-gradient(90deg, #059669, #34d399); box-shadow: 0 0 15px #34d399;"></div>
+        <div style="flex-grow: 1; background: linear-gradient(90deg, #f87171, #dc2626); box-shadow: 0 0 15px #ef4444;"></div>
+    </div>
+    <div style="font-size: 24px; color: #94a3b8; margin-bottom: 20px; font-weight: bold; text-transform: uppercase; letter-spacing: 2px;">⚡ Top Arguments</div>
+    <div id="share-card-args"></div>
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 60px; padding-top: 40px; border-top: 2px solid rgba(51, 65, 85, 0.5);">
+        <div>
+            <div style="font-size: 36px; font-weight: bold; color: #e2e8f0; margin-bottom: 15px;">Scan to Join the Debate</div>
+            <div style="font-size: 24px; color: #64748b;" id="share-card-url"></div>
+        </div>
+        <div id="share-card-qr" style="background: white; padding: 20px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);"></div>
+    </div>
+</div>
+
+<!-- ✅ 隱藏的分享卡片畫布 (子論據) -->
+<div id="share-arg-card-wrapper" style="position: fixed; left: -9999px; top: -9999px; width: 1080px; background: #0f172a; padding: 60px; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: white; box-sizing: border-box; overflow: hidden; background-image: radial-gradient(circle at 50% 50%, rgba(51, 65, 85, 0.5) 0%, transparent 100%);">
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid rgba(51, 65, 85, 0.5); padding-bottom: 20px; margin-bottom: 40px;">
+        <div style="font-size: 36px; font-weight: 900; color: #e2e8f0; letter-spacing: 4px;">VERITAS</div>
+        <div style="font-size: 24px; color: #94a3b8; font-style: italic;">Make the World Make Sense Again.</div>
+    </div>
+    <div style="font-size: 24px; color: #94a3b8; margin-bottom: 10px; font-weight: bold; text-transform: uppercase;">⚡ IN RESPONSE TO</div>
+    <div style="font-size: 32px; font-weight: 600; line-height: 1.4; margin-bottom: 50px; color: #cbd5e1; text-shadow: 0 2px 10px rgba(0,0,0,0.5);">
+        "{{ topic.title }}"
+    </div>
+    <div id="share-arg-content" style="padding: 50px; border-radius: 16px; margin-bottom: 50px; background: #1e293b;"></div>
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 40px; padding-top: 40px; border-top: 2px solid rgba(51, 65, 85, 0.5);">
+        <div>
+            <div style="font-size: 36px; font-weight: bold; color: #e2e8f0; margin-bottom: 15px;">Scan to Verify & Vote</div>
+            <div style="font-size: 24px; color: #64748b;" id="share-arg-url"></div>
+        </div>
+        <div id="share-arg-qr" style="background: white; padding: 20px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);"></div>
+    </div>
+</div>
+
+<!-- 蟲洞彈窗 Modal -->
+{% if wormhole_data %}
+<dialog id="wormhole-modal">
+    <article style="max-width: 800px; width: 90vw; padding: 0; display: flex; flex-direction: column; max-height: 90vh; overflow: hidden; background: white;">
+        <header style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 15px 25px; border-radius: 8px 8px 0 0; margin-bottom: 0; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0;">
+            <strong style="font-size: 1.2em; margin: 0;">🌍 {% trans "平行宇宙的共鳴" %} ([{{ wormhole_data.lang_display }}])</strong>
+            <button onclick="document.getElementById('wormhole-modal').close(); return false;" style="background: transparent; border: none; color: white; font-size: 1.8em; padding: 0; margin: 0; line-height: 1; cursor: pointer; opacity: 0.8; height: auto;">&times;</button>
+        </header>
+        
+        <div id="wormhole-content" style="padding: 25px; overflow-y: auto; flex-grow: 1;">
+            <h3 id="wh-title" style="margin-top: 0; color: #333; line-height: 1.4; transition: all 0.3s;">{{ wormhole_data.topic.title }}</h3>
+            
+            <div style="display: flex; justify-content: space-between; font-size: 0.85em; margin-bottom: 5px;">
+                <span style="color: #27ae60;"><strong>{{ wormhole_data.support_count }}</strong> {% trans "支持" %}</span>
+                <span style="color: #c0392b;"><strong>{{ wormhole_data.oppose_count }}</strong> {% trans "反對" %}</span>
+            </div>
+            <div class="stats-bar-container" style="height: 10px; margin-bottom: 25px; margin-top: 0;">
+                {% widthratio wormhole_data.support_count wormhole_data.support_count|add:wormhole_data.oppose_count|default:1 100 as w_support_pct %}
+                <div class="stats-bar-support" style="width: {{ w_support_pct }}%;"></div>
+                <div class="stats-bar-oppose" style="flex-grow: 1;"></div>
+            </div>
+            
+            <div class="grid" style="gap: 15px;">
+                <div style="background: #f0fdf4; padding: 15px; border-radius: 6px; border-left: 4px solid #2ecc71;">
+                    <small style="color: #27ae60; font-weight: bold; display: block; margin-bottom: 8px;">🏆 {% trans "最高票支持" %}</small>
+                    <span id="wh-support" style="font-size: 0.9em; color: #444; line-height: 1.4; display: block; transition: all 0.3s;">
+                        {% if wormhole_data.top_support %}{{ wormhole_data.top_support.title }}{% else %}<span style="color: #aaa;" class="no-translate">{% trans "暫無" %}</span>{% endif %}
+                    </span>
+                </div>
+                <div style="background: #fdf2f2; padding: 15px; border-radius: 6px; border-left: 4px solid #e74c3c;">
+                    <small style="color: #c0392b; font-weight: bold; display: block; margin-bottom: 8px;">⚔️ {% trans "最高票反對" %}</small>
+                    <span id="wh-oppose" style="font-size: 0.9em; color: #444; line-height: 1.4; display: block; transition: all 0.3s;">
+                        {% if wormhole_data.top_oppose %}{{ wormhole_data.top_oppose.title }}{% else %}<span style="color: #aaa;" class="no-translate">{% trans "暫無" %}</span>{% endif %}
+                    </span>
+                </div>
+            </div>
+        </div>
+        
+        <footer style="padding: 15px 25px; background: #f8f9fa; border-top: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; margin-top: 0;">
+            <button id="translate-btn" class="secondary outline" onclick="translateInPlace(this)" style="width: auto; padding: 6px 15px; font-size: 0.85em; margin-bottom: 0;">
+                🌐 {% trans "站內一鍵翻譯" %}
+            </button>
+            <a href="{% url 'topic_detail' wormhole_data.topic.id %}" role="button" style="width: auto; padding: 6px 20px; font-size: 0.95em; margin-bottom: 0; background: #667eea; border-color: #667eea; font-weight: bold;">
+                🚀 {% trans "穿越蟲洞 (跳轉)" %}
+            </a>
+        </footer>
+    </article>
+</dialog>
+{% endif %}
+
+<!-- 參與討論 Modal -->
+<dialog id="participate-modal">
+    <article style="max-width: 600px;">
+        <header>
+            <a href="#close" aria-label="Close" class="close" onclick="document.getElementById('participate-modal').close(); return false;"></a>
+            <strong>🗣️ {% trans "參與討論" %} <span id="ap-cost-display">(-2 AP)</span></strong>
+        </header>
+        
+        {% if ai_warning_active %}
+            <div style="background-color: #fffdf5; border: 2px solid #e67e22; border-radius: 8px; padding: 20px; margin-bottom: 15px;">
+                <h4 style="color: #d35400; margin-top: 0;">🤖 {% trans "AI 守門員攔截報告" %}</h4>
+                <form method="post" style="margin-top: 15px; padding-top: 15px; border-top: 1px dashed #f39c12;">
+                    {% csrf_token %}
+                    <input type="hidden" name="stance" value="{{ submitted_stance }}">
+                    <input type="hidden" name="content" value="{{ submitted_content }}">
+                    <input type="hidden" name="source_url" value="{{ submitted_source }}">
+                    <input type="hidden" name="evidence_level" value="{{ submitted_evidence_level }}">
+                    <input type="hidden" name="force_submit" value="true">
+                    <input type="hidden" name="temp_embedding" value="{{ temp_embedding }}">
+                    <input type="hidden" name="ai_warning_tag" value="{{ ai_warning_tag }}">
+                    <input type="hidden" name="ai_tags_json" value="{{ ai_tags_json }}">
+                    <p style="font-size: 0.8em; color: #c0392b; margin-bottom: 10px;"><strong>⚠️ {% trans "免責確認：" %}</strong> {% trans "強制發布將被打上 AI 存疑標籤，若被法庭判違規將重扣 10 分。" %}</p>
+                    <button type="submit" style="background-color: #e67e22; border-color: #e67e22; width: 100%; color: white; margin-bottom: 0;">{% trans "無視警告，強制發布" %}</button>
+                </form>
+            </div>
+            <div style="margin-bottom: 15px; padding: 10px; border-radius: 4px; font-size: 0.85em; background-color: #e8f4fd; border-left: 4px solid #3498db; color: #2980b9;">
+                <strong>💡 {% trans "編輯區：" %}</strong> {% trans "您可以在下方直接修改剛才的文字以修復 AI 指出的問題，然後重新提交檢測。" %}
+            </div>
+        {% endif %}
+<div style="text-align: right; margin-bottom: 10px;">
+    <small style="color: #666;">
+        🤖 {% trans "今日 AI 剩餘配額：" %} 
+        <strong style="color: {% if profile.daily_ai_count >= 8 %}#c0392b{% else %}#27ae60{% endif %};">
+            <!-- 計算剩餘次數 -->
+            {{ 10|add:"-profile.daily_ai_count" }} / 10
+        </strong>
+    </small>
+</div>
+        <form method="post">
+            {% csrf_token %}
+            <div class="grid">
+                <label><strong>{% trans "立場選擇：" %}</strong> {{ form.stance }}</label>
+                <label><strong>{% trans "證據質量評級：" %}</strong> {{ form.evidence_level }}</label>
+            </div>
+            
+            <label>
+                <strong>{% trans "引用來源鏈接：" %}</strong> 
+                <small style="color: #e74c3c; font-weight: bold; display: block; margin-bottom: 5px;">{% trans "(⚠️ 若未提供有效鏈接，證據評級將被系統強制降為「無證據」)" %}</small>
+                {{ form.source_url }}
+            </label>
+            
+            <label><strong>{% trans "您的理由：" %}</strong> {{ form.content }}</label>
+            
+            <div style="margin-top: 15px; text-align: right;">
+                <a href="#cancel" role="button" class="secondary outline" onclick="document.getElementById('participate-modal').close(); return false;" style="margin-right: 10px;">{% trans "取消" %}</a>
+                <button type="submit" style="width: auto;" onclick="this.innerHTML='{% trans '系統檢測中...' %}';">
+                    {% if ai_warning_active %}{% trans "修改並重新檢測" %}{% else %}{% trans "提交觀點" %}{% endif %}
+                </button>
+            </div>
+        </form>
+    </article>
+</dialog>
+
+<!-- 程序性動議 Modal -->
+<dialog id="motion-modal">
+    <article style="max-width: 500px;">
+        <header>
+            <a href="#close" aria-label="Close" class="close" onclick="document.getElementById('motion-modal').close(); return false;"></a>
+            <strong style="color: #d35400;">⚠️ {% trans "提請程序性動議 (Flag for Review)" %}</strong>
+        </header>
+        
+        <div style="background-color: #fdf2f2; border-left: 4px solid #e74c3c; padding: 10px 15px; border-radius: 4px; margin-bottom: 15px;">
+            <small style="color: #c0392b;">
+                <strong>🚦 {% trans "發起代價：" %}</strong> {% trans "提請動議將立即扣除" %} <strong>2 AP</strong>。<br>
+                <strong>⚖️ {% trans "法庭判決：" %}</strong> {% trans "若陪審團判您勝訴，您將獲信譽獎勵；若判定為惡意/濫用舉報，您將被重扣" %} <strong>5 點信譽分</strong>！
+            </small>
+        </div>
+        
+        <form id="dynamic-motion-form" method="post" action="">
+            {% csrf_token %}
+            <label>
+                <strong>{% trans "違規類型：" %}</strong>
+                <select id="motion-type-select" name="motion_type" onchange="updateMotionUrl()" required>
+                    <option value="fallacy">🧠 {% trans "邏輯謬誤 (偷換概念、滑坡謬誤等)" %}</option>
+                    <option value="ambiguous">😶‍🌫️ {% trans "定義不清 (使用模糊詞彙、指代不明)" %}</option>
+                    <option value="inflammatory">🔥 {% trans "情緒引戰 (人身攻擊、純情緒發洩)" %}</option>
+                    <option value="duplicate">♻️ {% trans "重複議題 (與現有節點高度重合)" %}</option>
+                    <option value="false_evidence">🤥 {% trans "虛假證據評級 (連結失效或內容不符)" %}</option>
+                </select>
+            </label>
+            
+            <label style="margin-top: 15px;">
+                <strong>📝 {% trans "簡述理由 (選填，供陪審團參考)：" %}</strong>
+                <textarea name="reason" rows="3" placeholder="{% trans '請指出具體哪裡存在邏輯漏洞或引戰言論，幫助陪審員快速定位問題...' %}" maxlength="500"></textarea>
+            </label>
+            
+            <div style="margin-top: 20px; text-align: right;">
+                <a href="#cancel" role="button" class="secondary outline" onclick="document.getElementById('motion-modal').close(); return false;" style="margin-right: 10px;">{% trans "取消" %}</a>
+                <button type="submit" style="background-color: #d35400; border-color: #d35400; color: white; width: auto;">{% trans "確認提交動議" %}</button>
+            </div>
+        </form>
+    </article>
+</dialog>

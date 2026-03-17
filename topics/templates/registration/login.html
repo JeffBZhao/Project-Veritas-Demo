@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}{% trans "登錄" %} - Veritas{% endblock %}
+{% block main_style %}style="max-width: 600px; margin-top: 50px;"{% endblock %}
+
+{% block content %}
+    <article>
+        <!-- ✅ 將 Emoji 移到 trans 標籤外 -->
+        <header><h1>🔐 {% trans "登錄 Veritas" %}</h1></header>
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button type="submit">{% trans "登錄" %}</button>
+        </form>
+        <footer>
+            {% trans "還沒有賬號？" %} <a href="{% url 'signup' %}">{% trans "立即註冊" %}</a>
+        </footer>
+    </article>
+{% endblock %}

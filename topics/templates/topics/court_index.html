@@ -1,0 +1,269 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}{% trans "眾議庭" %} - Veritas{% endblock %}
+
+{% block extra_css %}
+    /* ✅ 新增：排序導航列樣式 */
+    .sort-nav { display: flex; gap: 15px; margin-bottom: 20px; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+    .sort-nav a { color: #777; text-decoration: none; font-weight: bold; padding: 5px 10px; }
+    .sort-nav a:hover { color: #333; }
+    .sort-nav a.active { color: #c0392b; border-bottom: 3px solid #c0392b; padding-bottom: 8px; }
+
+    /* 分頁器樣式 */
+    .pagination { display: flex; justify-content: center; gap: 10px; margin-top: 30px; align-items: center; }
+    .pagination a { padding: 6px 12px; background: #f8f9fa; border: 1px solid #ddd; border-radius: 4px; text-decoration: none; color: #333; }
+    .pagination a:hover { background: #eee; }
+    .pagination span.current { padding: 6px 12px; background: #2c3e50; color: white; border-radius: 4px; font-weight: bold; }
+    
+    /* 搜尋框 */
+    .search-container { display: flex; gap: 10px; margin-bottom: 0; width: 100%; max-width: 400px; }
+    .search-container input { flex-grow: 1; margin-bottom: 0; }
+    .search-container button { width: auto; margin-bottom: 0; padding-left: 20px; padding-right: 20px; }
+
+    /* 卷宗卡片設計 */
+    .case-card { border: 1px solid #e0e0e0; border-radius: 8px; margin-bottom: 25px; overflow: hidden; background: #fff; box-shadow: 0 4px 10px rgba(0,0,0,0.03); }
+    .case-header { background: #f8f9fa; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; }
+    .case-body { padding: 20px; }
+    .section-title { font-size: 0.9em; font-weight: bold; display: block; }
+{% endblock %}
+
+{% block content %}
+<article>
+    <header>
+        <h2 style="margin-bottom: 0;">🏛️ {% trans "眾議庭 (Jury Court)" %}</h2>
+        <p style="color: #666; font-size: 0.9em; margin-bottom: 0;">{% trans "社區最高司法機構，由高信譽公民組成，負責裁定被舉報的議題是否違規。" %}</p>
+    </header>
+    
+    <!-- 陪審員資格提示 -->
+    <div style="padding: 15px; background: #f8f9fa; border-left: 4px solid #2980b9; margin-bottom: 20px; border-radius: 4px;">
+        <strong>⚖️ {% trans "您的陪審員資格：" %}</strong><br>
+        <div style="margin-top: 5px; margin-bottom: 5px;">
+            {% trans "當前信譽分：" %}<strong style="color: #27ae60; font-size: 1.2em;">{{ profile.reputation|floatformat:1 }}</strong> {% trans "分" %}
+        </div>
+        <small style="color: #666; display: block; line-height: 1.4;">
+            <strong>{% trans "入選條件：" %}</strong> 
+            {% trans "信譽分排名前" %} 30% ( {% trans "當前動態門檻為" %} <span style="color: #d35400; font-weight: bold;">{{ dynamic_threshold|floatformat:1 }}</span> {% trans "分)，或絕對分 ≥ 60 分 (且必須 > 50 分)。" %}
+        </small>
+    </div>
+
+    <div style="text-align: center; margin: 30px 0;">
+        {% if can_judge_today %}
+            <a href="{% url 'court_assign' %}" role="button" style="font-size: 1.2em; padding: 10px 30px; background-color: #2c3e50; border-color: #2c3e50;">👨‍⚖️ {% trans "抽取案件，履行陪審義務" %}</a>
+            <p style="margin-top: 10px;"><small>{% trans "今日剩餘可審理次數:" %} {{ 3|add:"-today_votes" }} / 3</small></p>
+        {% else %}
+            <button disabled style="font-size: 1.2em; padding: 10px 30px; background-color: #95a5a6; border-color: #95a5a6;">👨‍⚖️ {% trans "抽取案件，履行陪審義務" %}</button>
+            <p style="color: #c0392b; margin-top: 10px; font-weight: bold;">
+                {% if not can_judge %}
+                    {% trans "您當前的信譽分未達到門檻，無法擔任陪審員。請多發表高質量觀點！" %}
+                {% else %}
+                    {% trans "您今日的陪審履職次數已達上限 (3次)，請明日再來。" %}
+                {% endif %}
+            </p>
+        {% endif %}
+    </div>
+
+    <hr style="margin: 30px 0;">
+    
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 20px; flex-wrap: wrap; gap: 15px;">
+        <h3 style="margin-bottom: 0;">📜 {% trans "判例廣場 (Case Law)" %}</h3>
+        
+        <form method="get" action="{% url 'courtroom' %}" class="search-container">
+            <!-- ✅ 搜尋時保留當前的排序方式 -->
+            <input type="hidden" name="sort" value="{{ sort_by }}">
+            <input type="search" name="q" value="{{ query }}" placeholder="{% trans '搜尋案情、當事人...' %}">
+            <button type="submit" class="outline" style="color: #2c3e50; border-color: #2c3e50;">🔍</button>
+        </form>
+    </div>
+
+    <!-- ✅ 恢復並升級排序導航 -->
+    <nav class="sort-nav">
+        <a href="?sort=date&q={{ query }}" class="{% if sort_by == 'date' or not sort_by %}active{% endif %}">🕒 {% trans "最新結案" %}</a>
+        <a href="?sort=heat&q={{ query }}" class="{% if sort_by == 'heat' %}active{% endif %}">🔥 {% trans "高关注度判例" %}</a>
+    </nav>
+
+    {% if history %}
+        <div>
+            {% for record in history %}
+                <div class="case-card">
+                    <!-- 第一區：案件內容與判決結果 -->
+                    <div class="case-header">
+                        <div style="flex-grow: 1; padding-right: 20px;">
+                            <h4 style="margin: 0; line-height: 1.4;">
+                                <a href="{% url 'topic_detail' record.topic.id %}" style="color: #2c3e50; text-decoration: none;">"{{ record.topic.title }}"</a>
+                            </h4>
+                        </div>
+                        <div style="text-align: right; min-width: 120px;">
+                            {% if record.trial.verdict == 'GUILTY' %}
+                                <span style="background: #e74c3c; color: white; padding: 4px 10px; border-radius: 4px; font-weight: bold;">❌ {% trans "判決違規" %}</span>
+                            {% else %}
+                                <span style="background: #27ae60; color: white; padding: 4px 10px; border-radius: 4px; font-weight: bold;">✅ {% trans "判決合規" %}</span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="case-body">
+                        <!-- 第二區：原告指控 -->
+                        <div style="margin-bottom: 20px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                                <span class="section-title" style="color: #d35400;">📝 {% trans "原告指控" %}</span>
+                                {% if record.trial.verdict == 'GUILTY' %}
+                                    <span style="font-size: 0.8em; color: #27ae60; background: #eafaf1; padding: 2px 8px; border-radius: 12px; font-weight: bold;">{% trans "勝訴" %} +1 {% trans "分" %}</span>
+                                {% else %}
+                                    <span style="font-size: 0.8em; color: #c0392b; background: #fdedec; padding: 2px 8px; border-radius: 12px; font-weight: bold;">{% trans "敗訴" %} -5 {% trans "分" %}</span>
+                                {% endif %}
+                            </div>
+                            <div style="background: #fffdf5; padding: 15px; border-radius: 8px; border: 1px solid #fcebb6;">
+                                {% for m in record.motions_with_reason %}
+                                    <div style="margin-bottom: 8px; font-size: 0.9em; line-height: 1.4;">
+                                        <a href="{% url 'public_profile' m.user.id %}" style="font-weight: bold; color: #d35400; text-decoration: none;">{{ m.user.display_id }}</a> 
+                                        <span style="color: #888; font-size: 0.85em; margin: 0 5px;">({{ m.display_label }})</span>
+                                        <span style="color: #333;">"{{ m.reason }}"</span>
+                                    </div>
+                                {% endfor %}
+                                
+                                {% if record.motions_without_reason %}
+                                    <div style="font-size: 0.85em; color: #888; line-height: 1.4; {% if record.motions_with_reason %}margin-top: 10px; border-top: 1px dashed #fcebb6; padding-top: 10px;{% endif %}">
+                                        {% for m in record.motions_without_reason %}
+                                            <a href="{% url 'public_profile' m.user.id %}" style="color: #666; text-decoration: none; font-weight: bold;">{{ m.user.display_id }}</a> ({{ m.display_label }}){% if not forloop.last %}, {% endif %}
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <!-- 第三區：被告申訴 -->
+                        <div style="margin-bottom: 20px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                                <span class="section-title" style="color: #2980b9;">🛡️ {% trans "被告申訴" %}</span>
+                                {% if record.trial.verdict == 'GUILTY' %}
+                                    <span style="font-size: 0.8em; color: #c0392b; background: #fdedec; padding: 2px 8px; border-radius: 12px; font-weight: bold;">{% trans "敗訴" %} -10 {% trans "分" %}</span>
+                                {% else %}
+                                    <span style="font-size: 0.8em; color: #27ae60; background: #eafaf1; padding: 2px 8px; border-radius: 12px; font-weight: bold;">{% trans "勝訴" %} +10 {% trans "分" %}</span>
+                                {% endif %}
+                            </div>
+                            <div style="background: #f4f6f8; padding: 15px; border-radius: 8px; border: 1px solid #d0e3f0;">
+                                <span style="margin-bottom: 5px;">
+                                    <a href="{% url 'public_profile' record.defendant.id %}" style="font-weight: bold; color: #2980b9; text-decoration: none;">{{ record.defendant.display_id }}</a>
+                                </span>
+                                {% if record.trial.defendant_statement %}
+                                    <span style="color: #34495e; line-height: 1.4; font-size: 0.95em;">"{{ record.trial.defendant_statement }}"</span>
+                                {% else %}
+                                    <span style="color: #aaa; font-style: italic; font-size: 0.9em;">({% trans "無辯護" %})</span>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <!-- 第四區：陪審團名單與意見 -->
+                        <div style="margin-top: 25px; padding-top: 15px; border-top: 2px dashed #eee;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                                <span class="section-title" style="color: #2c3e50; margin-bottom: 0;">👨‍⚖️ {% trans "陪審團判決意見" %}</span>
+                                <div style="font-size: 0.9em; font-weight: bold; color: #555;">
+                                    {% trans "無罪" %} <span style="color: #27ae60;">{{ record.innocent_votes|length }}</span> : 
+                                    {% trans "有罪" %} <span style="color: #c0392b;">{{ record.guilty_votes|length }}</span>
+                                </div>
+                            </div>
+                            
+                            <div class="grid" style="gap: 15px;">
+                                <div style="background: #f0fdf4; padding: 15px; border-radius: 8px; border: 1px solid #c3e6cb;">
+                                    <strong style="color: #27ae60; display: block; margin-bottom: 10px; border-bottom: 1px solid #c3e6cb; padding-bottom: 5px;">✅ {% trans "支持被告 (無罪)" %}</strong>
+                                    <div style="font-size: 0.85em;">
+                                        {% for v in record.innocent_votes %}
+                                            <div style="margin-bottom: 8px; line-height: 1.4;">
+                                                <a href="{% url 'public_profile' v.juror.id %}" style="font-weight: bold; color: #27ae60; text-decoration: none;">{{ v.juror.display_id }}</a>
+                                                {% if v.comment %}<span style="color: #333; margin-left: 5px;">"{{ v.comment }}"</span>{% else %}<span style="color: #aaa; font-style: italic; margin-left: 5px;">({% trans "無意見" %})</span>{% endif %}
+                                            </div>
+                                        {% empty %}
+                                            <div style="color: #999; font-style: italic;">{% trans "無人投票" %}</div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                                
+                                <div style="background: #fdf2f2; padding: 15px; border-radius: 8px; border: 1px solid #f5c6cb;">
+                                    <strong style="color: #c0392b; display: block; margin-bottom: 10px; border-bottom: 1px solid #f5c6cb; padding-bottom: 5px;">🛑 {% trans "支持原告 (有罪)" %}</strong>
+                                    <div style="font-size: 0.85em;">
+                                        {% for v in record.guilty_votes %}
+                                            <div style="margin-bottom: 8px; line-height: 1.4;">
+                                                <a href="{% url 'public_profile' v.juror.id %}" style="font-weight: bold; color: #c0392b; text-decoration: none;">{{ v.juror.display_id }}</a>
+                                                {% if v.comment %}<span style="color: #333; margin-left: 5px;">"{{ v.comment }}"</span>{% else %}<span style="color: #aaa; font-style: italic; margin-left: 5px;">({% trans "無意見" %})</span>{% endif %}
+                                            </div>
+                                        {% empty %}
+                                            <div style="color: #999; font-style: italic;">{% trans "無人投票" %}</div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+<!-- ✅ 第五區：公眾覆核 (點讚/點踩震懾區) -->
+                        <div style="margin-top: 20px; background: #fafafa; padding: 15px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; border: 1px solid #eee;">
+                            
+                            <!-- 💡 按鈕區：移除了 margin-bottom: 10px，讓它不再強行向下撐開空白 -->
+                            <div style="display: flex; gap: 15px;">
+                                <form method="post" action="{% url 'review_trial' record.trial.id 'fair' %}" style="margin: 0;">
+                                    {% csrf_token %}
+                                    <button type="submit" class="outline" 
+                                            {% if record.user_has_reviewed or record.user_is_involved %}disabled{% endif %} 
+                                            {% if record.user_is_involved %}title="{% trans '利益相關者（原告/被告/陪審員）須迴避' %}"{% elif record.user_has_reviewed %}title="{% trans '您已表態' %}"{% endif %}
+                                            style="padding: 5px 15px; font-size: 0.9em; border-color: #27ae60; color: #27ae60;">
+                                        👍 {% trans "認同判決" %} ({{ record.fair_count }})
+                                    </button>
+                                </form>
+                                <form method="post" action="{% url 'review_trial' record.trial.id 'unfair' %}" style="margin: 0;">
+                                    {% csrf_token %}
+                                    <button type="submit" class="outline" 
+                                            {% if record.user_has_reviewed or record.user_is_involved %}disabled{% endif %} 
+                                            {% if record.user_is_involved %}title="{% trans '利益相關者（原告/被告/陪審員）須迴避' %}"{% elif record.user_has_reviewed %}title="{% trans '您已表態' %}"{% endif %}
+                                            style="padding: 5px 15px; font-size: 0.9em; border-color: #c0392b; color: #c0392b;">
+                                        👎 {% trans "質疑判決" %} ({{ record.unfair_reviews|length }})
+                                    </button>
+                                </form>
+                            </div>
+                            
+                            <!-- 實名點名質疑者 (自帶 margin-top: 10px，只有出現時才會撐開距離) -->
+                            {% if record.unfair_reviews %}
+                                <div style="margin-top: 10px; font-size: 0.85em; color: #7f8c8d; text-align: center;">
+                                    🚨 <strong>{% trans "異議名單:" %}</strong> 
+                                    {% for r in record.unfair_reviews|slice:":5" %}
+                                        <a href="{% url 'public_profile' r.user.id %}" style="color: #c0392b; font-weight: bold; text-decoration: none;">{{ r.user.display_id }}</a>{% if not forloop.last %}, {% endif %}
+                                    {% endfor %}
+                                    {% if record.unfair_reviews|length > 5 %} {% trans "等" %} {{ record.unfair_reviews|length }} {% trans "人認為此案判決有失公允。" %}
+                                    {% else %} {% trans "認為此案判決有失公允。" %}
+                                    {% endif %}
+                                </div>
+                            {% endif %}
+                        </div>
+
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+        
+        <!-- ✅ 修復後的分頁導航器 (帶上 sort 參數) -->
+        <div class="pagination">
+            {% if trials_page.has_previous %}
+                <a href="?page=1&sort={{ sort_by }}&q={{ query }}">{% trans "首頁" %}</a>
+                <a href="?page={{ trials_page.previous_page_number }}&sort={{ sort_by }}&q={{ query }}">{% trans "上一頁" %}</a>
+            {% endif %}
+            
+            <span class="current">
+                {% blocktrans with page=trials_page.number total=trials_page.paginator.num_pages %}第 {{ page }} 頁 / 共 {{ total }} 頁{% endblocktrans %}
+            </span>
+            
+            {% if trials_page.has_next %}
+                <a href="?page={{ trials_page.next_page_number }}&sort={{ sort_by }}&q={{ query }}">{% trans "下一頁" %}</a>
+                <a href="?page={{ trials_page.paginator.num_pages }}&sort={{ sort_by }}&q={{ query }}">{% trans "尾頁" %}</a>
+            {% endif %}
+        </div>
+
+    {% else %}
+        <div style="text-align: center; padding: 40px; background: #fafafa; border: 1px dashed #ccc; border-radius: 8px;">
+            {% if query %}
+                <p style="color: #999; margin: 0;">{% trans "沒有找到與「" %}{{ query }}{% trans "」相符的判例。" %}</p>
+            {% else %}
+                <p style="color: #999; margin: 0;">{% trans "暫無結案記錄。" %}</p>
+            {% endif %}
+        </div>
+    {% endif %}
+</article>
+{% endblock %}

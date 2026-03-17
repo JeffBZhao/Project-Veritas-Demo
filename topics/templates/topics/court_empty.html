@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}{% trans "法庭提示" %} - Veritas{% endblock %}
+{% block content %}
+    <article>
+        <h3>{% trans "提示" %}</h3>
+        <p>
+            {% if reason %}
+                {{ reason }}
+            {% else %}
+                {% trans "目前沒有待審理的案件。社區秩序良好！" %}
+            {% endif %}
+        </p>
+        <a href="{% url 'index' %}" role="button">{% trans "返回首頁" %}</a>
+    </article>
+{% endblock %}

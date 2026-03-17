@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}Legal & Compliance - Veritas{% endblock %}
+{% block main_style %}style="max-width: 800px; margin-top: 40px;"{% endblock %}
+
+{% block content %}
+<article>
+    <h1 style="text-align: center; border-bottom: 2px solid #eee; padding-bottom: 20px;">Veritas Legal & Compliance Documents</h1>
+
+    <section id="tos" style="margin-top: 40px;">
+        <h2 style="color: #00529B;">1. Terms of Service (ToS)</h2>
+        <p><strong>Last Updated:</strong> March 2024</p>
+        <p>Welcome to Veritas. By accessing or using our website, you agree to be bound by these Terms of Service.</p>
+        
+        <h4>1. Nature of the Platform</h4>
+        <p>Veritas is a decentralized, logic-based platform for public discourse. We provide the infrastructure for structured debate (the "Web of Truth"). We do not endorse, verify, or guarantee the accuracy, completeness, or truthfulness of any user-generated content.</p>
+        
+        <h4>2. User Accounts and Game Mechanics</h4>
+        <ul>
+            <li><strong>Anonymity:</strong> You are encouraged to use an anonymous alias (Display ID).</li>
+            <li><strong>Mechanics:</strong> Your participation is governed by community mechanics, including Action Points (AP) and Reputation scores. You agree not to use bots, multiple automated accounts (sybil attacks), or exploits to manipulate the voting, AP, or Jury Court systems.</li>
+            <li><strong>Judicial System:</strong> The Veritas "Jury Court" is a community-driven moderation tool. By using the platform, you agree to abide by the verdicts of the Jury Court regarding content freezing, point deductions, or account restrictions.</li>
+        </ul>
+
+        <h4>3. User-Generated Content & Safe Harbor</h4>
+        <ul>
+            <li><strong>Ownership:</strong> You retain ownership of the content you post. However, by posting, you grant Veritas a worldwide, royalty-free license to display, distribute, and translate your content across our network.</li>
+            <li><strong>Safe Harbor:</strong> Veritas acts strictly as an interactive computer service provider. Users are solely responsible for the content they publish. We actively remove content that violates local laws (e.g., CSAM, direct incitement of violence) upon receiving valid legal notice.</li>
+        </ul>
+
+        <h4>4. Limitation of Liability</h4>
+        <p>Veritas is provided on an "AS IS" and "AS AVAILABLE" basis. To the maximum extent permitted by law, Veritas and its creators shall not be liable for any indirect, incidental, or consequential damages arising from your use of the platform, including but not limited to reputational harm or emotional distress caused by community debates.</p>
+    </section>
+
+    <hr style="margin: 40px 0;">
+
+    <section id="privacy">
+        <h2 style="color: #00529B;">2. Privacy Policy</h2>
+        <p><strong>Last Updated:</strong> March 2024</p>
+        <p>Your privacy is our priority. We designed Veritas to collect the absolute minimum data required to keep the debate engine running.</p>
+
+        <h4>1. What We Collect</h4>
+        <ul>
+            <li><strong>Account Information:</strong> An anonymous alias and a securely hashed password. We do not mandate real names, phone numbers, or physical addresses.</li>
+            <li><strong>Activity Data:</strong> We record your votes, posted arguments, AP usage, and Reputation changes to maintain the integrity of the Web of Truth.</li>
+        </ul>
+
+        <h4>2. Cookies</h4>
+        <p>We use strictly necessary cookies solely for session management (keeping you logged in) and CSRF security protection. We do not use third-party tracking cookies for targeted advertising.</p>
+
+        <h4>3. Third-Party Services & AI Processing</h4>
+        <ul>
+            <li><strong>OpenAI:</strong> We use OpenAI's API to generate text embeddings (for similarity search) and to perform initial logical formatting checks. The text you post is sent to OpenAI's servers for processing. <em>Note: Under OpenAI's current API policies, data sent via API is NOT used to train their models.</em></li>
+            <li><strong>Google Translate:</strong> The "In-place Translation" feature relies on client-side requests to Google. These requests are governed by Google's privacy policy.</li>
+        </ul>
+
+        <h4>4. Data Deletion</h4>
+        <p>If you wish to delete your account, please contact us. Note that to preserve the integrity of the public debate graph, your previous arguments may be anonymized rather than completely deleted.</p>
+    </section>
+
+    <hr style="margin: 40px 0;">
+
+    <section id="guidelines">
+        <h2 style="color: #00529B;">3. Community Guidelines & AI Disclaimer</h2>
+        <p><strong>Last Updated:</strong> March 2024</p>
+        <p>Veritas is not a traditional social network. It is a strict, logic-first arena.</p>
+
+        <h4>1. Rules of Engagement</h4>
+        <ul>
+            <li><strong>No Ad Hominem:</strong> Attack the argument, never the person.</li>
+            <li><strong>Atomic Arguments:</strong> Keep your points focused on a single logical step. Do not post multi-paragraph essays in a single node.</li>
+            <li><strong>Cite Your Sources:</strong> If you claim an empirical fact, you must provide a valid source link. Falsely claiming "Strong Evidence" for an opinion piece is considered a procedural violation.</li>
+        </ul>
+
+        <h4>2. The AI Gatekeeper Disclaimer</h4>
+        <p>To maintain logical hygiene, Veritas employs Large Language Models (LLMs) as an "AI Gatekeeper" to check for fallacies, emotional rants, and duplicate topics <em>before</em> you post.</p>
+        <ul>
+            <li><strong>AI is Not Flawless:</strong> The AI may falsely flag legitimate arguments or miss subtle fallacies.</li>
+            <li><strong>User Autonomy:</strong> You always have the right to bypass the AI warning and "Force Post."</li>
+            <li><strong>Human Ultimate Authority:</strong> The AI does not ban or delete posts. The ultimate authority over what constitutes a violation lies entirely with the decentralized human <strong>Jury Court</strong>. If you force-post AI-flagged content, you do so at the risk of your own Reputation score, pending the jury's verdict.</li>
+        </ul>
+    </section>
+</article>
+{% endblock %}

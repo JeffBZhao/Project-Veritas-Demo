@@ -1,0 +1,290 @@
+{% extends 'base.html' %}
+{% load i18n %} <!-- ✅ 務必在 extends 之後載入 i18n -->
+
+{% block title %}Veritas - {{ slogan }}{% endblock %}
+
+{% block extra_css %}
+    .hero { text-align: center; padding: 40px 0; }
+    .blue-hat { color: #00529B; font-weight: 800; letter-spacing: 1px; }
+    .tabs-nav { display: flex; justify-content: center; gap: 15px; margin-bottom: 30px; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+    .tab-btn { background: none; border: none; font-size: 1.1em; color: #777; cursor: pointer; padding: 5px 15px; font-weight: bold; border-radius: 4px; transition: all 0.3s; }
+    .tab-btn:hover { background-color: #f0f0f0; }
+    .tab-btn.active { color: #00529B; background-color: #e8f4fd; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; animation: fadeIn 0.3s ease-in-out; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .topic-card { background: #fff; border: 1px solid #e0e0e0; border-radius: 8px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.02); transition: box-shadow 0.2s; }
+    .topic-card:hover { box-shadow: 0 5px 15px rgba(0,0,0,0.05); }
+    .topic-card-frozen { background: #f8f9fa; border-left: 5px solid #c0392b; opacity: 0.8; }
+    .topic-card-frozen .topic-title { color: #7f8c8d; }
+    .topic-title { font-size: 1.25rem; font-weight: bold; color: #333; text-decoration: none; }
+    .topic-title:hover { color: #00529B; }
+    .stats-bar-container { display: flex; height: 8px; width: 100%; background-color: #eee; border-radius: 4px; overflow: hidden; margin: 10px 0; }
+    .stats-bar-support { background-color: #2ecc71; height: 100%; }
+    .stats-bar-oppose { background-color: #e74c3c; height: 100%; }
+    .top-arg-box { font-size: 0.9em; padding: 10px; border-radius: 6px; margin-top: 10px; }
+    .top-arg-support { background-color: #f0fdf4; border-left: 3px solid #2ecc71; }
+    .top-arg-oppose { background-color: #fdf2f2; border-left: 3px solid #e74c3c; }
+    .heat-badge { background: #f39c12; color: white; padding: 2px 6px; border-radius: 4px; font-size: 0.7em; vertical-align: middle; }
+    .frozen-badge { background: #c0392b; color: white; padding: 2px 6px; border-radius: 4px; font-size: 0.7em; vertical-align: middle; }
+    .user-card { display: flex; justify-content: space-between; align-items: center; padding: 15px; border-bottom: 1px solid #eee; }
+    .user-rank { font-size: 1.5em; font-weight: bold; color: #ccc; width: 40px; }
+    .rank-1 { color: #f1c40f; } .rank-2 { color: #bdc3c7; } .rank-3 { color: #cd7f32; }
+    .user-rep { font-weight: bold; color: #27ae60; background: #f0fdf4; padding: 4px 10px; border-radius: 15px; font-size: 0.9em; }
+    .timeline-card { padding: 15px; border-left: 4px solid #00529B; background: #fcfcfc; margin-bottom: 15px; border-radius: 0 6px 6px 0; }
+    
+    .pagination { display: flex; justify-content: center; gap: 10px; margin-top: 20px; align-items: center; }
+    .pagination a { padding: 6px 12px; background: #f8f9fa; border: 1px solid #ddd; border-radius: 4px; text-decoration: none; color: #333; }
+    .pagination a:hover { background: #eee; }
+    .pagination span.current { padding: 6px 12px; background: #00529B; color: white; border-radius: 4px; font-weight: bold; }
+
+    .tag-link { display: inline-block; padding: 4px 12px; background: #e8f4fd; color: #00529B; border-radius: 15px; font-size: 0.85em; text-decoration: none; margin: 5px 3px; border: 1px solid #d0e3f0; transition: background 0.2s; }
+    .tag-link:hover { background: #d0e3f0; }
+    .tag-link span { color: #888; font-size: 0.9em; margin-left: 2px; }
+{% endblock %}
+
+{% block content %}
+    <div class="hero">
+        <h1 class="blue-hat">MAKE THE WORLD<br>MAKE SENSE AGAIN</h1>
+        <p>{% trans "基於邏輯與事實的公共議題網絡" %}</p>
+        
+        <form action="{% url 'search' %}" method="get" style="max-width: 500px; margin: 20px auto; display: flex; gap: 10px;">
+            <input type="search" name="q" placeholder="{% trans '搜索議題...' %}" required style="margin-bottom: 0;">
+            <button type="submit" style="width: auto;">🔍</button>
+        </form>
+    </div>
+
+    {% if popular_tags %}
+    <div style="max-width: 800px; margin: 0 auto 30px auto; text-align: center;">
+        <strong style="color: #666; font-size: 0.9em; margin-right: 5px;">🏷️ {% trans "熱門領域：" %}</strong>
+        
+        <div id="tags-visible" style="display: inline;">
+            {% for tag in popular_tags|slice:":5" %}
+                <a href="{% url 'tag_feed' tag.name %}" class="tag-link">
+                    #{{ tag.name }} <span>{{ tag.num_topics }}</span>
+                </a>
+            {% endfor %}
+        </div>
+
+        {% if popular_tags|length > 5 %}
+            <div id="tags-hidden" style="display: none;">
+                {% for tag in popular_tags|slice:"5:" %}
+                    <a href="{% url 'tag_feed' tag.name %}" class="tag-link">
+                        #{{ tag.name }} <span>{{ tag.num_topics }}</span>
+                    </a>
+                {% endfor %}
+            </div>
+            <button id="toggle-tags-btn" onclick="toggleTags()" style="display: inline-block; padding: 4px 10px; font-size: 0.8em; border: none; background: #fffdf5; color: #e67e22; border: 1px solid #f39c12; border-radius: 15px; cursor: pointer; font-weight: bold; width: auto; margin-left: 5px; vertical-align: middle;">
+                {% trans "展開更多 ↓" %}
+            </button>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <nav class="tabs-nav">
+        <button class="tab-btn {% if active_tab == 'hot' %}active{% endif %}" onclick="switchTab('tab-hot', this)">🔥 {% trans "熱門討論" %}</button>
+        <button class="tab-btn {% if active_tab == 'new' %}active{% endif %}" onclick="switchTab('tab-new', this)">🌐 {% trans "最新動態" %}</button>
+        <button class="tab-btn {% if active_tab == 'leaders' %}active{% endif %}" onclick="switchTab('tab-leaders', this)">🏆 {% trans "風雲榜" %}</button>
+    </nav>
+
+    <div id="tab-hot" class="tab-content {% if active_tab == 'hot' %}active{% endif %}">
+        {% if hot_topics %}
+            {% for topic in hot_topics %}
+                <div class="topic-card {% if topic.status == 'FROZEN' %}topic-card-frozen{% endif %}">
+                    <div style="display: flex; justify-content: space-between; align-items: start;">
+                        <div>
+                            <a href="{% url 'topic_detail' topic.id %}" class="topic-title">{{ topic.title }}</a>
+                            {% if topic.status == 'FROZEN' %}
+                                <span class="frozen-badge">🛑 {% trans "已凍結" %}</span>
+                            {% else %}
+                                <span class="heat-badge">🔥 {% trans "熱度" %} {{ topic.heat_score }}</span>
+                            {% endif %}
+                            
+                            {% if topic.ai_warning %}
+                                <span style="background-color: #fff3cd; color: #856404; padding: 2px 6px; border-radius: 4px; font-size: 0.7em; vertical-align: middle; border: 1px solid #ffeeba; margin-left: 5px;" title="{{ topic.ai_warning }}">
+                                    🤖 {% trans "AI 存疑" %}
+                                </span>
+                            {% endif %}
+                            
+                            <!-- ✅ 將原來的絕對時間替換為帶有 local-time class 的 time 標籤 -->
+                            <br><small style="color: #777;">by <a href="{% url 'public_profile' topic.author.id %}" style="color: inherit; text-decoration: none;">{{ topic.author.display_id }}</a> • <time class="local-time" datetime="{{ topic.created_at|date:'c' }}">{{ topic.created_at|date:"Y-m-d H:i" }} (UTC)</time></small>
+                            
+                            {% if topic.tags.exists %}
+                                <div style="margin-top: 5px;">
+                                    {% for t in topic.tags.all %}
+                                        <a href="{% url 'tag_feed' t.name %}" style="font-size: 0.75em; background: #f0f0f0; color: #666; padding: 2px 6px; border-radius: 4px; margin-right: 5px; text-decoration: none;">#{{ t.name }}</a>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                        <div style="text-align: right; font-size: 0.8em; min-width: 60px;">
+                            <span style="color: #27ae60;">▲ {{ topic.total_support }}</span> 
+                        </div>
+                    </div>
+
+                    <div class="stats-bar-container">
+                        {% widthratio topic.total_support topic.total_support|add:topic.total_oppose|default:1 100 as support_pct %}
+                        <div class="stats-bar-support" style="width: {{ support_pct }}%;"></div>
+                        <div class="stats-bar-oppose" style="flex-grow: 1;"></div>
+                    </div>
+
+                    <div class="grid">
+                        <div>
+                            {% if topic.top_support %}
+                                <div class="top-arg-box top-arg-support">
+                                    <small style="color: #27ae60; font-weight: bold;">🏆 {% trans "最高票支持:" %}</small><br>
+                                    <a href="{% url 'topic_detail' topic.top_support.id %}" style="text-decoration: none; color: #333;">
+                                        {{ topic.top_support.title|truncatechars:50 }}
+                                    </a>
+                                    <span style="font-size: 0.8em; color: #27ae60;">(▲ {{ topic.top_support.upvotes }})</span>
+                                </div>
+                            {% else %}
+                                <div class="top-arg-box" style="background: #f9f9f9; color: #aaa;"><small>{% trans "暫無支持觀點" %}</small></div>
+                            {% endif %}
+                        </div>
+                        <div>
+                            {% if topic.top_oppose %}
+                                <div class="top-arg-box top-arg-oppose">
+                                    <small style="color: #c0392b; font-weight: bold;">⚔️ {% trans "最高票反對:" %}</small><br>
+                                    <a href="{% url 'topic_detail' topic.top_oppose.id %}" style="text-decoration: none; color: #333;">
+                                        {{ topic.top_oppose.title|truncatechars:50 }}
+                                    </a>
+                                    <span style="font-size: 0.8em; color: #c0392b;">(▲ {{ topic.top_oppose.upvotes }})</span>
+                                </div>
+                            {% else %}
+                                <div class="top-arg-box" style="background: #f9f9f9; color: #aaa;"><small>{% trans "暫無反對觀點" %}</small></div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div style="margin-top: 15px; text-align: center;">
+                        <a href="{% url 'topic_detail' topic.id %}" role="button" class="outline" style="width: 100%;">
+                            {% if topic.status == 'FROZEN' %}🚫 {% trans "查看凍結詳情" %}{% else %}👉 {% trans "進入討論" %}{% endif %}
+                        </a>
+                    </div>
+                </div>
+            {% endfor %}
+            
+            <div class="pagination">
+                {% if hot_topics_page.has_previous %}
+                    <a href="?hot_page=1&tab=hot">{% trans "首頁" %}</a>
+                    <a href="?hot_page={{ hot_topics_page.previous_page_number }}&tab=hot">{% trans "上一頁" %}</a>
+                {% endif %}
+                
+                <span class="current">
+                    {% blocktrans with page=hot_topics_page.number total=hot_topics_page.paginator.num_pages %}第 {{ page }} 頁 / 共 {{ total }} 頁{% endblocktrans %}
+                </span>
+                
+                {% if hot_topics_page.has_next %}
+                    <a href="?hot_page={{ hot_topics_page.next_page_number }}&tab=hot">{% trans "下一頁" %}</a>
+                    <a href="?hot_page={{ hot_topics_page.paginator.num_pages }}&tab=hot">{% trans "尾頁" %}</a>
+                {% endif %}
+            </div>
+
+        {% else %}
+            <p style="text-align: center; color: #999;">{% trans "暫時沒有活躍議題，快去創建一個吧！" %}</p>
+        {% endif %}
+    </div>
+
+    <div id="tab-new" class="tab-content {% if active_tab == 'new' %}active{% endif %}">
+        <div style="max-width: 700px; margin: 0 auto;">
+            {% if new_topics_page %}
+                {% for t in new_topics_page %}
+                    <div class="timeline-card">
+                        <div style="display: flex; justify-content: space-between;">
+                            <small style="color: #888;">
+                                👤 <strong><a href="{% url 'public_profile' t.author.id %}" style="color: #333; text-decoration: none;">{{ t.author.display_id }}</a></strong> {% trans "發布了新觀點" %}
+                            </small>
+                            <!-- ✅ 將 timesince 包裹在 time 標籤中，一旦 JS 執行，就會被替換為精準的當地時間 -->
+                            <small style="color: #aaa;">
+                                <time class="local-time" datetime="{{ t.created_at|date:'c' }}">
+                                    {% blocktrans with time=t.created_at|timesince %}{{ time }}前{% endblocktrans %}
+                                </time>
+                            </small>
+                        </div>
+                        <div style="margin-top: 5px;">
+                            <a href="{% url 'topic_detail' t.id %}" style="font-size: 1.1em; color: #333; text-decoration: none; font-weight: bold;">
+                                {{ t.title }}
+                            </a>
+                        </div>
+                        <div style="margin-top: 5px;">
+                            {% if t.status == 'ACTIVE' %} <span style="font-size: 0.7em; background: #e8f4fd; color: #00529B; padding: 2px 6px; border-radius: 4px;">🚀 {% trans "獨立議題" %}</span>
+                            {% elif t.status == 'ARGUMENT' %} <span style="font-size: 0.7em; background: #f0fdf4; color: #27ae60; padding: 2px 6px; border-radius: 4px;">💡 {% trans "補充論據" %}</span>
+                            {% endif %}
+                            
+                            {% if t.tags.exists %}
+                                {% for tag in t.tags.all %}
+                                    <a href="{% url 'tag_feed' tag.name %}" style="font-size: 0.7em; background: #eee; color: #666; padding: 2px 6px; border-radius: 4px; margin-left: 5px; text-decoration: none;">#{{ tag.name }}</a>
+                                {% endfor %}
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endfor %}
+                
+                <div class="pagination">
+                    {% if new_topics_page.has_previous %}
+                        <a href="?new_page={{ new_topics_page.previous_page_number }}&tab=new">{% trans "上一頁" %}</a>
+                    {% endif %}
+                    <span class="current">
+                        {% blocktrans with page=new_topics_page.number total=new_topics_page.paginator.num_pages %}第 {{ page }} 頁 / 共 {{ total }} 頁{% endblocktrans %}
+                    </span>
+                    {% if new_topics_page.has_next %}
+                        <a href="?new_page={{ new_topics_page.next_page_number }}&tab=new">{% trans "下一頁" %}</a>
+                    {% endif %}
+                </div>
+            {% else %}
+                <p style="text-align: center; color: #999;">{% trans "社區還在沉睡中..." %}</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div id="tab-leaders" class="tab-content {% if active_tab == 'leaders' %}active{% endif %}">
+        <div style="max-width: 600px; margin: 0 auto; background: #fff; border: 1px solid #eee; border-radius: 8px;">
+            <div style="padding: 15px; background: #f8f9fa; border-bottom: 1px solid #eee; border-radius: 8px 8px 0 0;">
+                <strong style="color: #333;">🎖️ {% trans "社區信譽排行榜" %} (Top 10)</strong>
+                <br><small style="color: #666;">{% trans "信譽分代表該用戶在社區中獲得的廣泛認可與客觀公正性。" %}</small>
+            </div>
+            
+            {% for u in top_users %}
+                <div class="user-card">
+                    <div style="display: flex; align-items: center;">
+                        <span class="user-rank rank-{{ forloop.counter }}">#{{ forloop.counter }}</span>
+                        <strong style="font-size: 1.1em;"><a href="{% url 'public_profile' u.id %}" style="color: inherit; text-decoration: none;">{{ u.display_id }}</a></strong>
+                    </div>
+                    <div>
+                        <span class="user-rep">{{ u.reputation|floatformat:1 }} {% trans "分" %}</span>
+                    </div>
+                </div>
+            {% empty %}
+                <div style="padding: 20px; text-align: center; color: #999;">{% trans "暫無用戶數據" %}</div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <script>
+        function switchTab(tabId, btnElement) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            btnElement.classList.add('active');
+            
+            var newUrl = new URL(window.location.href);
+            newUrl.searchParams.set('tab', tabId.replace('tab-', ''));
+            window.history.pushState({}, '', newUrl);
+        }
+
+        function toggleTags() {
+            var hiddenTags = document.getElementById('tags-hidden');
+            var btn = document.getElementById('toggle-tags-btn');
+            if (hiddenTags.style.display === 'none') {
+                hiddenTags.style.display = 'inline';
+                btn.innerText = '{% trans "收起 ↑" %}';
+                btn.style.backgroundColor = '#fdf2e9';
+            } else {
+                hiddenTags.style.display = 'none';
+                btn.innerText = '{% trans "展開更多 ↓" %}';
+                btn.style.backgroundColor = '#fffdf5';
+            }
+        }
+    </script>
+{% endblock %}

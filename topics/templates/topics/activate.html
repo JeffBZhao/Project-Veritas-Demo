@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}{% trans "激活議題" %} - Veritas{% endblock %}
+
+{% block main_style %}style="max-width: 600px; margin-top: 50px;"{% endblock %}
+
+{% block content %}
+    <article>
+        <header>
+            <h3 style="margin-bottom: 0;">🚀 {% trans "激活議題並展開討論" %}</h3>
+            <p style="color: #666; font-size: 0.9em; margin-bottom: 0;">{% trans "將論據升級為獨立的公共知識節點" %}</p>
+        </header>
+        
+        <p>{% trans "您即將激活以下觀點，將其升級為一個獨立的公共議題：" %}</p>
+        <blockquote style="border-left: 4px solid #00529B; background-color: #f8f9fa; padding: 15px; border-radius: 4px;">
+            <strong style="font-size: 1.1em;">{{ topic.title }}</strong>
+        </blockquote>
+
+        <div style="background-color: #fff3cd; color: #856404; padding: 15px; border-radius: 4px; margin-bottom: 20px;">
+            💰 <strong>{% trans "費用說明：" %}</strong> {% trans "此操作將消耗您" %} <strong>3 AP</strong>。<br>{% trans "您必須提供激活此議題的理由或第一條論據。" %}
+        </div>
+
+        <form method="post">
+            {% csrf_token %}
+            <label><strong>{% trans "您的立場 (作為開題基調)：" %}</strong>
+                <select name="stance" required>
+                    <option value="SUPPORT">✅ {% trans "我支持這個觀點，並提供補充證據" %}</option>
+                    <option value="OPPOSE">❌ {% trans "我反對這個觀點，但認為值得討論" %}</option>
+                </select>
+            </label>
+            <label><strong>{% trans "開題理由 / 第一條論據：" %}</strong>
+                <textarea name="content" rows="4" required></textarea>
+            </label>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                <label>
+                    <strong>{% trans "引用來源鏈接" %}</strong>
+                    <input type="url" name="source_url" placeholder="https://...">
+                </label>
+                <label>
+                    <strong>{% trans "證據質量評級" %}</strong>
+                    <select name="evidence_level">
+                        <option value="0" selected>🚫 {% trans "無外部證據 (純邏輯推演)" %}</option>
+                        <option value="1">🥉 Level 1: {% trans "單一信源 / 截圖 / 自媒體" %}</option>
+                        <option value="2">🥈 Level 2: {% trans "主流媒體 / 完整視頻 / 官方通報" %}</option>
+                        <option value="3">🥇 Level 3: {% trans "交叉驗證 / 學術論文 / 一手數據" %}</option>
+                    </select>
+                </label>
+            </div>
+            <!-- ✅ 更新為紅色警告文案 -->
+            <small style="color: #c0392b; font-weight: bold; display: block; margin-top: -5px; margin-bottom: 20px;">
+                ⚠️ {% trans "鐵腕規則：若選擇了 Level 1 及以上評級，但未填寫有效鏈接，系統將強制將其降級為「無證據」。" %}
+            </small>
+
+            <div class="grid">
+                <button type="submit">{% trans "確認激活" %} (-3 AP)</button>
+                <a href="javascript:history.back()" role="button" class="secondary outline">{% trans "取消" %}</a>
+            </div>
+        </form>
+    </article>
+{% endblock %}

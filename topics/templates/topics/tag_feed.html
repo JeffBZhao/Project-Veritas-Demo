@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}#{{ tag.name }} - {% trans "標籤檢索" %} - Veritas{% endblock %}
+
+{% block extra_css %}
+    .topic-card { background: #fff; border: 1px solid #e0e0e0; border-radius: 8px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.02); transition: box-shadow 0.2s; }
+    .topic-card:hover { box-shadow: 0 5px 15px rgba(0,0,0,0.05); }
+    .topic-card-frozen { background: #f8f9fa; border-left: 5px solid #c0392b; opacity: 0.8; }
+    .topic-card-frozen .topic-title { color: #7f8c8d; }
+    .topic-title { font-size: 1.25rem; font-weight: bold; color: #333; text-decoration: none; }
+    .topic-title:hover { color: #00529B; }
+    .heat-badge { background: #f39c12; color: white; padding: 2px 6px; border-radius: 4px; font-size: 0.7em; vertical-align: middle; }
+    .frozen-badge { background: #c0392b; color: white; padding: 2px 6px; border-radius: 4px; font-size: 0.7em; vertical-align: middle; }
+    
+    .sort-nav { display: flex; gap: 15px; margin-bottom: 20px; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+    .sort-nav a { color: #777; text-decoration: none; font-weight: bold; padding: 5px 10px; }
+    .sort-nav a:hover { color: #333; }
+    .sort-nav a.active { color: #00529B; border-bottom: 3px solid #00529B; padding-bottom: 8px; }
+    
+    .pagination { display: flex; justify-content: center; gap: 10px; margin-top: 20px; align-items: center; }
+    .pagination a { padding: 6px 12px; background: #f8f9fa; border: 1px solid #ddd; border-radius: 4px; text-decoration: none; color: #333; }
+    .pagination a:hover { background: #eee; }
+    .pagination span.current { padding: 6px 12px; background: #00529B; color: white; border-radius: 4px; font-weight: bold; }
+{% endblock %}
+
+{% block content %}
+    <div style="margin-bottom: 30px; text-align: center; padding: 40px 20px; background-color: #f8f9fa; border-radius: 8px; border: 1px solid #eee;">
+        <h1 style="color: #00529B; margin-bottom: 5px;">#{{ tag.name }}</h1>
+        <p style="color: #666; margin-bottom: 0;">
+            {% blocktrans with count=topics_page.paginator.count %}共檢索到 {{ count }} 個相關議題{% endblocktrans %}
+        </p>
+    </div>
+
+    <nav class="sort-nav">
+        <a href="?sort=heat" class="{% if sort_by == 'heat' %}active{% endif %}">🔥 {% trans "按熱度排序" %}</a>
+        <a href="?sort=date" class="{% if sort_by == 'date' %}active{% endif %}">🕒 {% trans "按時間排序" %}</a>
+    </nav>
+
+    <div>
+        {% if topics_page %}
+            {% for topic in topics_page %}
+                <div class="topic-card {% if topic.status == 'FROZEN' %}topic-card-frozen{% endif %}">
+                    <div style="display: flex; justify-content: space-between; align-items: start;">
+                        <div>
+                            <a href="{% url 'topic_detail' topic.id %}" class="topic-title">{{ topic.title }}</a>
+                            {% if topic.status == 'FROZEN' %}
+                                <span class="frozen-badge">🛑 {% trans "已凍結" %}</span>
+                            {% elif sort_by == 'heat' %}
+                                <span class="heat-badge">🔥 {% trans "熱度" %} {{ topic.heat_score }}</span>
+                            {% endif %}
+                            
+                            <br>
+                            <small style="color: #777;">by <a href="{% url 'public_profile' topic.author.id %}" style="color: inherit; text-decoration: none;">{{ topic.author.display_id }}</a> • <time class="local-time" datetime="{{ topic.created_at|date:'c' }}">{{ topic.created_at|date:"Y-m-d H:i" }} (UTC)</time></small>
+                            
+                            <!-- 顯示議題標籤 -->
+                            <div style="margin-top: 5px;">
+                                {% for t in topic.tags.all %}
+                                    <span style="font-size: 0.75em; background: #eee; color: #555; padding: 2px 6px; border-radius: 4px; margin-right: 5px;">#{{ t.name }}</span>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+            
+            <div class="pagination">
+                {% if topics_page.has_previous %}
+                    <a href="?page=1&sort={{ sort_by }}">{% trans "首頁" %}</a>
+                    <a href="?page={{ topics_page.previous_page_number }}&sort={{ sort_by }}">{% trans "上一頁" %}</a>
+                {% endif %}
+                
+                <span class="current">
+                    {% blocktrans with page=topics_page.number total=topics_page.paginator.num_pages %}第 {{ page }} 頁 / 共 {{ total }} 頁{% endblocktrans %}
+                </span>
+                
+                {% if topics_page.has_next %}
+                    <a href="?page={{ topics_page.next_page_number }}&sort={{ sort_by }}">{% trans "下一頁" %}</a>
+                    <a href="?page={{ topics_page.paginator.num_pages }}&sort={{ sort_by }}">{% trans "尾頁" %}</a>
+                {% endif %}
+            </div>
+
+        {% else %}
+            <p style="text-align: center; color: #999; padding: 40px;">{% trans "這個標籤下暫時沒有議題。" %}</p>
+        {% endif %}
+    </div>
+{% endblock %}

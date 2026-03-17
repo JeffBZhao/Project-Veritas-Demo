@@ -1,0 +1,181 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}{% trans "個人中心" %} - Veritas{% endblock %}
+
+{% block extra_css %}
+    /* ✅ 增加 position: relative 以便定位設置按鈕 */
+    .profile-header { background-color: #f8f9fa; padding: 30px; border-radius: 8px; margin-bottom: 30px; text-align: center; position: relative; }
+    .reputation-badge { font-size: 2em; font-weight: bold; color: #00529B; display: block; }
+    .ap-badge-lg { font-size: 2em; font-weight: bold; color: #f39c12; display: block; }
+    .topic-list-item { padding: 15px; border-bottom: 1px solid #eee; }
+    .topic-list-item:last-child { border-bottom: none; }
+    .rules-table { width: 100%; margin-top: 10px; border-collapse: collapse; }
+    .rules-table th, .rules-table td { padding: 6px 10px; font-size: 0.85em; border-bottom: 1px solid #eee; text-align: left; }
+    .rules-table th { color: #555; font-weight: bold; }
+    .help-text { font-size: 0.8em; color: #666; margin-top: 5px; }
+    .rule-btn { padding: 2px 10px; font-size: 0.7em; margin-top: 8px; width: auto; display: inline-block; border: 1px solid #ddd; background: #fff; border-radius: 12px; color: #666; cursor: pointer; text-decoration: none; }
+    .rule-btn:hover { background: #eee; }
+    
+    /* ✅ 設置按鈕與曾用名標籤的樣式 */
+    .settings-btn { position: absolute; right: 20px; top: 20px; font-size: 0.85em; padding: 6px 15px; background: white; border: 1px solid #ccc; border-radius: 20px; color: #555; text-decoration: none; transition: all 0.2s; }
+    .settings-btn:hover { background: #f0f0f0; color: #333; }
+    .name-history { margin-top: 15px; font-size: 0.85em; color: #7f8c8d; background: #fff; padding: 5px 12px; border-radius: 4px; display: inline-block; border: 1px dashed #ccc; }
+{% endblock %}
+
+{% block content %}
+    <div class="profile-header">
+        <!-- ✅ 設置按鈕 -->
+        <a href="{% url 'profile_settings' %}" class="settings-btn">⚙️ {% trans "設置" %}</a>
+        
+        <h1>👋 {% trans "你好，" %}{{ profile.display_id }}</h1>
+        <p>{% trans "歡迎回到理性世界。" %}</p>
+        
+        <!-- ✅ 在這里優雅地插入曾用名 -->
+        {% if name_history %}
+            <div class="name-history">
+                <strong>{% trans "我的曾用名:" %} </strong>
+                {% for h in name_history %}
+                    <span style="margin-right: 5px; text-decoration: line-through;">{{ h.old_name }}</span>
+                {% endfor %}
+            </div>
+        {% endif %}
+        
+        <div class="grid" style="margin-top: 20px;">
+            <div>
+                <span class="ap-badge-lg">{{ profile.daily_ap }}</span>
+                <small>{% trans "今日剩餘精力" %} (AP)</small><br>
+                <button onclick="document.getElementById('ap-modal').showModal()" class="rule-btn">🔍 {% trans "消耗規則" %}</button>
+            </div>
+            <div>
+                <span class="reputation-badge">{{ profile.reputation|floatformat:1 }}</span>
+                <small>{% trans "信譽分" %} (Reputation)</small><br>
+                <button onclick="document.getElementById('rep-modal').showModal()" class="rule-btn">🔍 {% trans "獎懲規則" %}</button>
+            </div>
+            <div>
+                <span class="reputation-badge" style="color: #27ae60;">{{ topic_count }}</span>
+                <small>{% trans "發言貢獻" %} (Contributions)</small><br>
+                <!-- 佔位，保持佈局對齊 -->
+                <span style="display: inline-block; height: 26px; margin-top: 8px;"></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ✅ 左右對調的佈局 -->
+    <div class="grid">
+        <!-- 左側：我支持的觀點 -->
+        <div>
+            <h3>👍 {% trans "我支持的觀點" %}</h3>
+            <article style="max-height: 400px; overflow-y: auto;">
+                {% for topic in upvoted_topics %}
+                    <div class="topic-list-item">
+                        <div style="display: flex; justify-content: space-between;">
+                            <strong>
+                                <a href="{% url 'topic_detail' topic.id %}" style="text-decoration: none; color: #333;">
+                                    {{ topic.title|truncatechars:40 }}
+                                </a>
+                            </strong>
+                            <small>
+                                {% if topic.status == 'DISPROVEN' %}
+                                    <span style="color: #c0392b; font-weight: bold;">({% trans "已被扣除信譽分" %})</span>
+                                {% endif %}
+                            </small>
+                        </div>
+                        <div style="margin-top: 5px; font-size: 0.8em; color: #666;">
+                            {% trans "作者:" %} {{ topic.author.display_id }}
+                        </div>
+                    </div>
+                {% empty %}
+                    <p style="text-align: center; color: #999;">{% trans "您還沒有支持過任何觀點。" %}</p>
+                {% endfor %}
+            </article>
+        </div>
+
+        <!-- 右側：我的發言記錄 (與上方的「發言貢獻」對齊) -->
+        <div>
+            <h3>📜 {% trans "我的發言記錄" %}</h3>
+            <article style="max-height: 400px; overflow-y: auto;">
+                {% for topic in my_topics %}
+                    <div class="topic-list-item">
+                        <div style="display: flex; justify-content: space-between;">
+                            <strong>
+                                <a href="{% url 'topic_detail' topic.id %}" style="text-decoration: none; color: #333;">
+                                    {{ topic.title|truncatechars:40 }}
+                                </a>
+                            </strong>
+                            <small>
+                                {% if topic.status == 'ACTIVE' %}
+                                    <span style="color: #2ecc71;">🟢 {% trans "活躍" %}</span>
+                                {% elif topic.status == 'ARGUMENT' %}
+                                    <span style="color: #999;">⚪ {% trans "論據" %}</span>
+                                {% elif topic.status == 'FROZEN' %}
+                                    <span style="color: #c0392b;">🛑 {% trans "凍結" %}</span>
+                                {% elif topic.status == 'DISPROVEN' %}
+                                    <span style="color: #7f8c8d;">❌ {% trans "違規" %}</span>
+                                {% endif %}
+                            </small>
+                        </div>
+                        <div style="margin-top: 5px; font-size: 0.8em; color: #666;">
+                            <time class="local-time" datetime="{{ topic.created_at|date:'c' }}">{{ topic.created_at|date:"Y-m-d H:i" }} (UTC)</time> | {% trans "獲讚:" %} {{ topic.upvotes }}
+                        </div>
+                    </div>
+                {% empty %}
+                    <p style="text-align: center; color: #999;">{% trans "您還沒有發表過任何觀點。" %}</p>
+                {% endfor %}
+            </article>
+        </div>
+    </div>
+
+    <!-- ================= 彈出框 (Modals) ================= -->
+    
+    <!-- 1. AP 規則彈窗 -->
+    <dialog id="ap-modal">
+        <article style="max-width: 500px;">
+            <header>
+                <a href="#close" aria-label="Close" class="close" onclick="document.getElementById('ap-modal').close(); return false;"></a>
+                <strong>⚡ {% trans "精力值 (AP) 規則" %}</strong>
+            </header>
+            <p><small style="color: #666;">{% trans "AP (Action Points) 是您在社區內活動的「體力」。每天午夜會自動重置為基準值 (10 + 信譽分加成)。" %}</small></p>
+            <table class="rules-table">
+                <tr><td>{% trans "發起全新議題 / 提交申訴" %}</td><td style="color: #c0392b; font-weight: bold;">-5 AP</td></tr>
+                <tr><td>{% trans "展開討論 (升級論據)" %}</td><td style="color: #e67e22; font-weight: bold;">-3 AP</td></tr>
+                <tr><td>{% trans "發表支持/反對論據 / 提起動議" %}</td><td style="color: #e67e22; font-weight: bold;">-2 AP</td></tr>
+                <tr><td>{% trans "為觀點投票 (點讚)" %}</td><td style="color: #f39c12; font-weight: bold;">-1 AP</td></tr>
+                <tr><td>{% trans "完成一次陪審團審理" %}</td><td style="color: #27ae60; font-weight: bold;">+2 AP</td></tr>
+            </table>
+        </article>
+    </dialog>
+
+    <!-- 2. 信譽分規則彈窗 -->
+    <dialog id="rep-modal">
+        <article style="max-width: 500px;">
+            <header>
+                <a href="#close" aria-label="Close" class="close" onclick="document.getElementById('rep-modal').close(); return false;"></a>
+                <strong>🏆 {% trans "信譽分 (Reputation) 規則" %}</strong>
+            </header>
+            <p><small style="color: #666;">{% trans "信譽分代表您在社區的公信力。它決定了您的每日 AP 上限以及是否擁有司法權限。" %}</small></p>
+            
+            <strong style="font-size: 0.9em; color: #27ae60;">🟢 {% trans "獲取途徑" %}</strong>
+            <table class="rules-table">
+                <tr><td>{% trans "觀點獲得他人支持" %}</td><td style="color: #27ae60; font-weight: bold;">+0.1 {% trans "分" %}</td></tr>
+                <tr><td>{% trans "成功舉報違規內容" %}</td><td style="color: #27ae60; font-weight: bold;">+1.0 {% trans "分" %}</td></tr>
+                <tr><td>{% trans "申訴成功 (沉冤昭雪)" %}</td><td style="color: #27ae60; font-weight: bold;">+10 {% trans "分" %}</td></tr>
+            </table>
+
+            <strong style="font-size: 0.9em; color: #c0392b; display: block; margin-top: 15px;">🔴 {% trans "懲罰與連坐" %}</strong>
+            <table class="rules-table">
+                <tr><td>{% trans "支持的觀點被判違規 (連坐)" %}</td><td style="color: #c0392b; font-weight: bold;">-1.0 {% trans "分" %}</td></tr>
+                <tr><td>{% trans "惡意提起動議被駁回" %}</td><td style="color: #c0392b; font-weight: bold;">-5.0 {% trans "分" %}</td></tr>
+                <tr><td>{% trans "自己的觀點被判違規 (熔斷)" %}</td><td style="color: #c0392b; font-weight: bold;">-10.0 {% trans "分" %}</td></tr>
+            </table>
+
+            <strong style="font-size: 0.9em; color: #555; display: block; margin-top: 15px;">🔒 {% trans "權限限制" %}</strong>
+            <table class="rules-table">
+                <tr><td>{% trans "信譽分 < 60 或 未達前30%" %}</td><td style="color: #777; font-weight: bold;">🚫 {% trans "拒絕進入眾議庭" %}</td></tr>
+                <tr><td>{% trans "信譽分 < 50" %}</td><td style="color: #777; font-weight: bold;">🔻 {% trans "每日扣減基礎 AP" %}</td></tr>
+                <tr><td>{% trans "信譽分 < 40" %}</td><td style="color: #777; font-weight: bold;">🚫 {% trans "凍結舉報/動議權限" %}</td></tr>
+            </table>
+        </article>
+    </dialog>
+
+{% endblock %}
