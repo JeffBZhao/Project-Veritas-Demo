@@ -30,6 +30,18 @@
         
         <h1>👋 {% trans "你好，" %}{{ profile.display_id }}</h1>
         <p>{% trans "歡迎回到理性世界。" %}</p>
+        <div style="margin-top: 8px; font-size: 0.85em; color: #555;">
+            {% if profile.verification_status == 'DEMO_VERIFIED' %}
+                <span style="display: inline-block; padding: 5px 10px; border-radius: 999px; background: #eafaf1; color: #229954; border: 1px solid #b7ebc4; font-weight: bold;">✅ {% trans "已完成 Demo 認證" %}</span>
+            {% else %}
+                <span style="display: inline-block; padding: 5px 10px; border-radius: 999px; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; font-weight: bold;">⚠️ {% trans "未認證用戶" %}</span>
+            {% endif %}
+        </div>
+        {% if profile.verification_status != 'DEMO_VERIFIED' %}
+            <div style="margin-top: 12px; font-size: 0.85em; color: #7f1d1d; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; padding: 8px 12px; display: inline-block;">
+                {% trans "未認證用戶：每日 AP 基礎恢復為 5，且暫不具備司法動議與公眾覆核權限。" %}
+            </div>
+        {% endif %}
         
         <!-- ✅ 在這里優雅地插入曾用名 -->
         {% if name_history %}
@@ -136,6 +148,11 @@
                 <strong>⚡ {% trans "精力值 (AP) 規則" %}</strong>
             </header>
             <p><small style="color: #666;">{% trans "AP (Action Points) 是您在社區內活動的「體力」。每天午夜會自動重置為基準值 (10 + 信譽分加成)。" %}</small></p>
+            {% if profile.verification_status != 'DEMO_VERIFIED' %}
+                <div style="background: #fff7ed; border-left: 4px solid #f59e0b; padding: 10px 12px; border-radius: 6px; margin: 12px 0; color: #9a5b00; font-size: 0.82em;">
+                    <strong>⚠️ {% trans "未認證用戶規則：" %}</strong> {% trans "每日 AP 基準為 5，且未通過 Demo 認證時，發言/動議與司法權限會受到限制。" %}
+                </div>
+            {% endif %}
             <table class="rules-table">
                 <tr><td>{% trans "發起全新議題 / 提交申訴" %}</td><td style="color: #c0392b; font-weight: bold;">-5 AP</td></tr>
                 <tr><td>{% trans "展開討論 (升級論據)" %}</td><td style="color: #e67e22; font-weight: bold;">-3 AP</td></tr>
@@ -154,6 +171,11 @@
                 <strong>🏆 {% trans "信譽分 (Reputation) 規則" %}</strong>
             </header>
             <p><small style="color: #666;">{% trans "信譽分代表您在社區的公信力。它決定了您的每日 AP 上限以及是否擁有司法權限。" %}</small></p>
+            {% if profile.verification_status != 'DEMO_VERIFIED' %}
+                <div style="background: #fef2f2; border-left: 4px solid #ef4444; padding: 10px 12px; border-radius: 6px; margin: 12px 0; color: #991b1b; font-size: 0.82em;">
+                    <strong>⚠️ {% trans "未認證用戶：" %}</strong> {% trans "低於門檻時，將被限制進入眾議庭與司法投票，且信譽分低於 50 時每日 AP 基礎將被扣減。" %}
+                </div>
+            {% endif %}
             
             <strong style="font-size: 0.9em; color: #27ae60;">🟢 {% trans "獲取途徑" %}</strong>
             <table class="rules-table">

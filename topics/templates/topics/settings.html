@@ -45,5 +45,28 @@
                 {% endif %}
             </div>
         </form>
+
+        <div style="padding: 16px; border: 1px solid #dfe6e9; border-radius: 8px; background: #f8fafc; margin-top: 20px; margin-bottom: 20px;">
+            <strong>🛡️ {% trans "Demo 實人認證（概念模型）" %}</strong>
+            <p style="margin: 10px 0 0; color: #555; font-size: 0.9em; line-height: 1.5;">
+                {% if profile.verification_status == 'DEMO_VERIFIED' %}
+                    {% trans "目前狀態：已完成 Demo 認證。這是一個展示性的概念驗證，不代表真實身份核驗。" %}
+                {% else %}
+                    {% trans "目前狀態：未認證用戶。未認證用戶將被限制發言權與司法權，並享有較低的每日 AP 恢復。" %}
+                {% endif %}
+            </p>
+            {% if profile.verification_status == 'DEMO_VERIFIED' %}
+                <div style="margin-top: 12px; color: #27ae60; font-weight: bold;">✅ {% trans "已完成 Demo 認證" %}</div>
+            {% else %}
+                <form method="post" action="{% url 'demo_verify' %}" style="margin-top: 12px;">
+                    {% csrf_token %}
+                    <label style="display: flex; align-items: center; gap: 8px; font-size: 0.9em; color: #444;">
+                        <input type="checkbox" name="agree_demo_terms" value="on">
+                        {% trans "我已閱讀規則，並同意此為概念用途的 Demo 認證，不構成真實身份驗證。" %}
+                    </label>
+                    <button type="submit" class="outline" style="margin-top: 12px; width: auto;">{% trans "啟用 Demo 認證" %}</button>
+                </form>
+            {% endif %}
+        </div>
     </article>
 {% endblock %}

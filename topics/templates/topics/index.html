@@ -13,15 +13,18 @@
     .tab-content { display: none; }
     .tab-content.active { display: block; animation: fadeIn 0.3s ease-in-out; }
     @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-    .topic-card { background: #fff; border: 1px solid #e0e0e0; border-radius: 8px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.02); transition: box-shadow 0.2s; }
-    .topic-card:hover { box-shadow: 0 5px 15px rgba(0,0,0,0.05); }
+    .topic-card { background: #fff; border: 1px solid #e0e0e0; border-radius: 8px; padding: 22px; margin-bottom: 24px; box-shadow: 0 2px 5px rgba(0,0,0,0.02); transition: box-shadow 0.2s, border-color 0.2s; }
+    .topic-card:hover { border-color: #cbd5e1; box-shadow: 0 5px 15px rgba(0,0,0,0.06); }
     .topic-card-frozen { background: #f8f9fa; border-left: 5px solid #c0392b; opacity: 0.8; }
     .topic-card-frozen .topic-title { color: #7f8c8d; }
     .topic-title { font-size: 1.25rem; font-weight: bold; color: #333; text-decoration: none; }
     .topic-title:hover { color: #00529B; }
-    .stats-bar-container { display: flex; height: 8px; width: 100%; background-color: #eee; border-radius: 4px; overflow: hidden; margin: 10px 0; }
+    .stats-bar-container { display: flex; height: 8px; width: 100%; background-color: #e5e7eb; border-radius: 4px; overflow: hidden; margin: 6px 0 12px; }
     .stats-bar-support { background-color: #2ecc71; height: 100%; }
     .stats-bar-oppose { background-color: #e74c3c; height: 100%; }
+    .topic-vote-counts { display: flex; justify-content: space-between; gap: 12px; color: #64748b; font-size: 0.8em; }
+    .topic-vote-counts .support-count { color: #229954; }
+    .topic-vote-counts .oppose-count { color: #c0392b; }
     .top-arg-box { font-size: 0.9em; padding: 10px; border-radius: 6px; margin-top: 10px; }
     .top-arg-support { background-color: #f0fdf4; border-left: 3px solid #2ecc71; }
     .top-arg-oppose { background-color: #fdf2f2; border-left: 3px solid #e74c3c; }
@@ -107,7 +110,7 @@
                             {% endif %}
                             
                             <!-- ✅ 將原來的絕對時間替換為帶有 local-time class 的 time 標籤 -->
-                            <br><small style="color: #777;">by <a href="{% url 'public_profile' topic.author.id %}" style="color: inherit; text-decoration: none;">{{ topic.author.display_id }}</a> • <time class="local-time" datetime="{{ topic.created_at|date:'c' }}">{{ topic.created_at|date:"Y-m-d H:i" }} (UTC)</time></small>
+                            <br><small style="color: #777;">by <a href="{% url 'public_profile' topic.author.id %}" style="color: inherit; text-decoration: none;">{{ topic.author.display_id }}</a>{% if topic.author.verification_status == 'UNVERIFIED' %}<span style="color: #b91c1c; font-weight: bold; margin-left: 6px;">⚠️ {% trans "未認證用戶" %}</span>{% elif topic.author.verification_status == 'DEMO_VERIFIED' %}<span style="color: #229954; font-weight: bold; margin-left: 6px;">✅ {% trans "已完成 Demo 認證" %}</span>{% endif %} • <time class="local-time" datetime="{{ topic.created_at|date:'c' }}">{{ topic.created_at|date:"Y-m-d H:i" }} (UTC)</time></small>
                             
                             {% if topic.tags.exists %}
                                 <div style="margin-top: 5px;">
@@ -117,15 +120,17 @@
                                 </div>
                             {% endif %}
                         </div>
-                        <div style="text-align: right; font-size: 0.8em; min-width: 60px;">
-                            <span style="color: #27ae60;">▲ {{ topic.total_support }}</span> 
-                        </div>
                     </div>
 
+                    <div class="topic-vote-counts">
+                        <span class="support-count">{% trans "支持票" %}: {{ topic.total_support }}</span>
+                        <span class="oppose-count">{% trans "反對票" %}: {{ topic.total_oppose }}</span>
+                    </div>
                     <div class="stats-bar-container">
-                        {% widthratio topic.total_support topic.total_support|add:topic.total_oppose|default:1 100 as support_pct %}
-                        <div class="stats-bar-support" style="width: {{ support_pct }}%;"></div>
-                        <div class="stats-bar-oppose" style="flex-grow: 1;"></div>
+                        {% if topic.total_votes %}
+                            <div class="stats-bar-support" style="width: {{ topic.support_percentage }}%;"></div>
+                            <div class="stats-bar-oppose" style="width: {{ topic.oppose_percentage }}%;"></div>
+                        {% endif %}
                     </div>
 
                     <div class="grid">
@@ -157,11 +162,6 @@
                         </div>
                     </div>
 
-                    <div style="margin-top: 15px; text-align: center;">
-                        <a href="{% url 'topic_detail' topic.id %}" role="button" class="outline" style="width: 100%;">
-                            {% if topic.status == 'FROZEN' %}🚫 {% trans "查看凍結詳情" %}{% else %}👉 {% trans "進入討論" %}{% endif %}
-                        </a>
-                    </div>
                 </div>
             {% endfor %}
             

@@ -50,17 +50,19 @@
     <div style="text-align: center; margin: 30px 0;">
         {% if can_judge_today %}
             <a href="{% url 'court_assign' %}" role="button" style="font-size: 1.2em; padding: 10px 30px; background-color: #2c3e50; border-color: #2c3e50;">👨‍⚖️ {% trans "抽取案件，履行陪審義務" %}</a>
-            <p style="margin-top: 10px;"><small>{% trans "今日剩餘可審理次數:" %} {{ 3|add:"-today_votes" }} / 3</small></p>
         {% else %}
             <button disabled style="font-size: 1.2em; padding: 10px 30px; background-color: #95a5a6; border-color: #95a5a6;">👨‍⚖️ {% trans "抽取案件，履行陪審義務" %}</button>
             <p style="color: #c0392b; margin-top: 10px; font-weight: bold;">
-                {% if not can_judge %}
+                {% if not profile.is_demo_verified %}
+                    {% trans "請先完成 Demo 認證，才能擔任陪審員。" %}
+                {% elif not can_judge %}
                     {% trans "您當前的信譽分未達到門檻，無法擔任陪審員。請多發表高質量觀點！" %}
                 {% else %}
                     {% trans "您今日的陪審履職次數已達上限 (3次)，請明日再來。" %}
                 {% endif %}
             </p>
         {% endif %}
+        <p style="margin-top: 10px;"><small>{% trans "今日剩餘可審理次數:" %} {{ remaining_hearings }} / 3</small></p>
     </div>
 
     <hr style="margin: 30px 0;">

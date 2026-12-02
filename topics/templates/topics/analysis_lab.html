@@ -1,0 +1,176 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}AI {% trans "邏輯診斷室" %} - Veritas{% endblock %}
+
+{% block main_style %}style="max-width: 720px; margin-top: 40px;"{% endblock %}
+
+{% block extra_css %}
+    .lab-header { margin-bottom: 1.5rem; }
+    .lab-header h2 { margin-bottom: 0.35rem; }
+    .lab-header p { color: #666; font-size: 0.95em; margin: 0; }
+    .lab-form-card {
+        background: #f8f9fa;
+        border: 1px solid #e9ecef;
+        border-radius: 8px;
+        padding: 1.5rem;
+    }
+    .lab-form-card label { margin-bottom: 0.35rem; }
+    .lab-form-card textarea {
+        min-height: 280px;
+        font-size: 0.95em;
+        line-height: 1.5;
+    }
+    .lab-hint {
+        font-size: 0.85em;
+        color: #6c757d;
+        margin-top: 0.25rem;
+    }
+    #lab-error {
+        display: none;
+        margin-top: 1rem;
+    }
+    #submit-btn:disabled {
+        opacity: 0.65;
+        cursor: not-allowed;
+    }
+{% endblock %}
+
+{% block content %}
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap; margin-bottom:20px;">
+        <a href="{% url 'logic_lab' %}" style="display: inline-block; text-decoration: none;">← {% trans "返回社區首頁" %}</a>
+        <span style="display:inline-flex;align-items:center;gap:0.5rem;padding:0.45rem 0.8rem;border-radius:999px;border:1px solid #dfeaf5;background:#f7fbff;color:#2e5a8a;font-weight:600;">
+            {% trans "剩餘可用次數：" %}<strong>{{ remaining_quota }} / {{ ai_limit_per_day }}</strong>
+        </span>
+    </div>
+
+    <article>
+        <header class="lab-header">
+            <h2>🔬 AI {% trans "邏輯診斷室" %}</h2>
+            <p>{% trans "貼上文章或長文，系統將提取其中的原子邏輯鏈並繪製因果 DAG 圖譜（約需 10–20 秒）。" %}</p>
+        </header>
+
+        <div class="lab-form-card">
+            <form id="logic-lab-form" novalidate>
+                {% csrf_token %}
+
+                <label>
+                    <strong>{% trans "文章正文" %} <span style="color: #c0392b;">*</span></strong>
+                    <textarea id="lab-text" name="text" rows="14" placeholder="{% trans '請貼上需要解剖的文章、評論或長文內容…' %}" required></textarea>
+                    <span class="lab-hint">{% trans "僅用於邏輯結構提取，不會對內容作價值判斷。" %}</span>
+                </label>
+
+                <label style="margin-top: 1rem;">
+                    <strong>{% trans "標題（可選）" %}</strong>
+                    <input type="text" id="lab-title" name="title" maxlength="500" placeholder="{% trans '若留空，將由 AI 自動生成摘要標題' %}">
+                </label>
+
+                <label style="margin-top: 1rem;">
+                    <strong>{% trans "原文連結（可選）" %}</strong>
+                    <input type="url" id="lab-source-url" name="source_url" placeholder="https://...">
+                </label>
+
+                <div id="lab-error" class="alert alert-error" role="alert"></div>
+
+                <div style="text-align: right; margin-top: 1.5rem;">
+                    <button type="submit" id="submit-btn" style="width: auto; min-width: 200px;">
+                        {% trans "開始邏輯解剖" %}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </article>
+
+    {{ logic_lab_i18n|json_script:"logic-lab-i18n" }}
+    <script>
+    (function () {
+        const form = document.getElementById('logic-lab-form');
+        const submitBtn = document.getElementById('submit-btn');
+        const errorBox = document.getElementById('lab-error');
+        const i18n = JSON.parse(document.getElementById('logic-lab-i18n').textContent);
+        const defaultBtnText = submitBtn.textContent.trim();
+        const apiUrl = '{% url "logic_lab_api" %}';
+
+        function getCookie(name) {
+            const value = '; ' + document.cookie;
+            const parts = value.split('; ' + name + '=');
+            if (parts.length === 2) return parts.pop().split(';').shift();
+            return '';
+        }
+
+        function showError(message) {
+            errorBox.textContent = message;
+            errorBox.style.display = 'block';
+        }
+
+        function hideError() {
+            errorBox.style.display = 'none';
+            errorBox.textContent = '';
+        }
+
+        function setLoading(loading) {
+            submitBtn.disabled = loading;
+            submitBtn.textContent = loading ? i18n.loading : defaultBtnText;
+        }
+
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            hideError();
+
+            const text = document.getElementById('lab-text').value.trim();
+            if (!text) {
+                showError(i18n.empty_text);
+                return;
+            }
+
+            const payload = {
+                text: text,
+                title: document.getElementById('lab-title').value.trim(),
+                source_url: document.getElementById('lab-source-url').value.trim(),
+            };
+
+            setLoading(true);
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCookie('csrftoken'),
+                    },
+                    body: JSON.stringify(payload),
+                    credentials: 'same-origin',
+                });
+
+                let data = {};
+                try {
+                    data = await response.json();
+                } catch (_) {
+                    data = {};
+                }
+
+                if (!response.ok) {
+                    const msg = data.error || i18n.request_failed.replace('%(status)s', response.status);
+                    showError(msg);
+                    setLoading(false);
+                    return;
+                }
+
+                if (data.id) {
+                    window.location.href = '{% url "logic_lab_detail" analysis_id="00000000-0000-0000-0000-000000000000" %}'.replace(
+                        '00000000-0000-0000-0000-000000000000',
+                        data.id
+                    );
+                    return;
+                }
+
+                showError(i18n.missing_id);
+                setLoading(false);
+            } catch (err) {
+                showError(i18n.network_error);
+                setLoading(false);
+            }
+        });
+    })();
+    </script>
+{% endblock %}

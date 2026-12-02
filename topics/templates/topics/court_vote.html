@@ -12,6 +12,11 @@
             <strong style="font-size: 1.2em;">{% trans "案件編號" %} #{{ trial.id }}</strong>
             <span style="float: right; color: #bdc3c7; font-size: 0.9em; margin-top: 5px;">{% trans "等待裁決:" %} {{ trial.votes.count }} / {{ trial.required_jurors }}</span>
         </header>
+        {% if anon_label %}
+            <div style="padding: 10px 20px; background: #f5f7fa; border-bottom: 1px solid #eee; text-align: right; color: #444; font-size: 0.95em;">
+                <strong>{{ anon_label }}</strong> — {% trans "您的身份已匿名以保障盲審" %}
+            </div>
+        {% endif %}
         
         <div style="padding: 20px 30px;">
             <h3 style="margin-top: 0; color: #333;">{% trans "案情陳述" %}</h3>

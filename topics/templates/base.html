@@ -4,15 +4,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Veritas - 結構化公共辯論平台{% endblock %}</title>
+    <title>{% block title %}Veritas - {% trans "結構化公共辯論平台" %}{% endblock %}</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@1/css/pico.min.css">
     <style>
         :root { --primary: #00529B; }
         nav { background-color: #f8f9fa; border-bottom: 1px solid #e9ecef; padding: 10px 0; }
-        nav ul { margin: 0; padding: 0; display: flex; align-items: center; list-style: none; }
-        nav li { padding: 0 15px; }
-        nav a { color: #333; text-decoration: none; font-weight: bold; }
+        nav .site-nav { max-width: none; padding: 0 24px; box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+        nav ul { margin: 0; padding: 0; display: flex; align-items: center; flex-wrap: nowrap; gap: 10px; list-style: none; }
+        nav li { padding: 0 3px; white-space: nowrap; }
+        nav a { color: #333; text-decoration: none; font-weight: bold; white-space: nowrap; }
+        nav form { margin: 0; white-space: nowrap; }
         nav a:hover { color: var(--primary); }
+        @media (max-width: 800px) {
+            nav .site-nav { align-items: flex-start; flex-direction: column; }
+            nav .site-nav > ul:last-child { flex-wrap: wrap; }
+        }
         .container { max-width: 1000px; margin: 0 auto; padding: 20px; }
         .alert { padding: 15px; margin-bottom: 20px; border-radius: 4px; }
         .alert-success { background-color: #d4edda; color: #155724; }
@@ -74,23 +80,23 @@
                 // UX 細節：當滑鼠懸停在時間上時，顯示具體的時區名稱 (例如: Asia/Taipei)
                 try {
                     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-                    el.title = `您當地的時間 (${tz})`;
+                    el.title = `${document.body.dataset.localTimeLabel} (${tz})`;
                 } catch (e) {}
             }
         });
     });
 </script>
-<body>
+<body data-local-time-label="{% trans '您當地的時間' %}">
 
 <!-- ✅ 優化後的 Beta 公告橫幅 -->
     <div id="beta-banner" style="display: none;">
-        <strong>🚀 Veritas Beta 測試階段：</strong> 歡迎來到理性世界！本社區目前由獨立開發者利用業餘時間構建與維護。架構龐大，若您在探索中遇到任何 Bug 或體驗不佳之處，懇請海涵，並強烈歡迎透過右下角按鈕向我們反饋指正。
-        <strong>【預告】未來我們將上線實名認證系統。未實名的賬戶將被清零 AP 並作降權標記。</strong>
-        <button class="close-banner" onclick="dismissBanner()" aria-label="關閉">&times;</button>
+        <strong>🚀 {% trans "Veritas Beta 測試階段：" %}</strong> {% trans "歡迎來到理性世界！本社區目前由獨立開發者利用業餘時間構建與維護。架構龐大，若您在探索中遇到任何 Bug 或體驗不佳之處，懇請海涵，並強烈歡迎透過右下角按鈕向我們反饋指正。" %}
+        <strong>{% trans "【預告】未來我們將上線實名認證系統。未實名的賬戶將被清零 AP 並作降權標記。" %}</strong>
+        <button class="close-banner" onclick="dismissBanner()" aria-label="{% trans '關閉' %}">&times;</button>
     </div>
 
     <nav>
-        <div class="container" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+        <div class="container site-nav">
             <ul>
                 <li><a href="{% url 'index' %}" style="font-size: 1.5em; color: var(--primary);">🏛️ Veritas</a></li>
             </ul>
@@ -115,6 +121,7 @@
                 <!-- ✅ 以下按鈕加上了 trans 翻譯標籤 -->
                 <li><a href="{% url 'create_topic' %}">{% trans "發起議題" %}</a></li>
                 <li><a href="{% url 'courtroom' %}">{% trans "眾議庭" %}</a></li>
+                <li><a href="{% url 'logic_lab' %}">{% trans "邏輯診斷室" %}</a></li>
                 {% if user.is_authenticated %}
                     <li>
                         <a href="{% url 'notifications' %}" style="position: relative;">
@@ -179,10 +186,10 @@
 </body>
 
 <footer style="text-align: center; margin-top: 50px; padding: 20px; color: #888; font-size: 0.8em; border-top: 1px solid #eee;">
-    <a href="{% url 'legal' %}#tos" style="color: #888;">Terms of Service</a> | 
-    <a href="{% url 'legal' %}#privacy" style="color: #888;">Privacy Policy</a> | 
-    <a href="{% url 'legal' %}#guidelines" style="color: #888;">Guidelines & AI Disclaimer</a>
+    <a href="{% url 'legal' %}#tos" style="color: #888;">{% trans "服務條款" %}</a> |
+    <a href="{% url 'legal' %}#privacy" style="color: #888;">{% trans "隱私權政策" %}</a> |
+    <a href="{% url 'legal' %}#guidelines" style="color: #888;">{% trans "社群規範與 AI 免責聲明" %}</a>
 
-    &copy; 2024 Veritas. Make the World Make Sense Again.
+    &copy; 2024 Veritas. {% trans "讓世界再次變得有意義" %}.
 </footer>
 </html>

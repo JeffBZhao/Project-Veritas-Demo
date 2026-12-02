@@ -15,7 +15,7 @@ class Command(BaseCommand):
         profiles = []
         for i in range(1, 21):
             username = f'test_user_{i:02d}'
-            user = User.objects.create_user(username=username, password='password123')
+            user = User.objects.create_user(username=username)
             
             # 隨機分配信譽分 (20 到 95 之間)，以測試風雲榜和權限降級
             reputation = round(random.uniform(20.0, 95.0), 1)

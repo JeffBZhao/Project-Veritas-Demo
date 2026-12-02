@@ -1,0 +1,140 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}{% trans "邏輯診斷室" %} - Veritas{% endblock %}
+
+{% block extra_css %}
+    .logic-lab-hero {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1.25rem 1.5rem;
+        border: 1px solid #e9ecef;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #f8fbff 0%, #eef5ff 100%);
+        margin-bottom: 1.5rem;
+    }
+    .logic-lab-hero h2 {
+        margin: 0;
+        font-size: clamp(1.35rem, 2vw, 2rem);
+    }
+    .logic-lab-hero p {
+        margin: 0.25rem 0 0;
+        color: #576574;
+    }
+    .quota-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 0.85rem;
+        background: #fff;
+        border: 1px solid #dfeaf5;
+        border-radius: 999px;
+        color: #2e5a8a;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+    .quota-pill strong {
+        color: #1e5fb9;
+    }
+    .analysis-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 1rem;
+        margin-top: 1.25rem;
+    }
+    .analysis-card {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 0.8rem;
+        padding: 1rem 1.1rem;
+        border: 1px solid #e7ebf0;
+        border-radius: 12px;
+        background: #fff;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
+    }
+    .analysis-card h3 {
+        margin: 0;
+        font-size: 1.08rem;
+        line-height: 1.4;
+    }
+    .analysis-card .meta {
+        font-size: 0.82rem;
+        color: #6b7785;
+    }
+    .analysis-card .summary {
+        color: #404d5b;
+        line-height: 1.65;
+        font-size: 0.94rem;
+        margin: 0;
+    }
+    .analysis-card .card-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.75rem;
+    }
+    .view-badge {
+        display: inline-block;
+        font-size: 0.8rem;
+        color: #4f6278;
+        background: #eef4fb;
+        border-radius: 999px;
+        padding: 0.25rem 0.6rem;
+    }
+    .muted-empty {
+        padding: 1.5rem;
+        text-align: center;
+        border: 1px dashed #dfe7ef;
+        border-radius: 12px;
+        color: #66788a;
+        background: #fafcfe;
+    }
+    @media (max-width: 700px) {
+        .logic-lab-hero {
+            flex-direction: column;
+            align-items: flex-start;
+        }
+    }
+{% endblock %}
+
+{% block content %}
+    <section class="logic-lab-hero">
+        <div>
+            <h2>🧠 {% trans "邏輯診斷室" %}</h2>
+            <p>{% trans "分享與閱讀大家已公開的長文解剖，從論證結構中找到關鍵前提與推論脈絡。" %}</p>
+        </div>
+        <div style="display:flex; align-items:center; gap: 0.8rem; flex-wrap: wrap;">
+            <span class="quota-pill">{% trans "剩餘可用次數：" %}<strong>{{ remaining_quota }} / {{ ai_limit_per_day }}</strong></span>
+            <a href="{% url 'logic_lab_form' %}" class="button" role="button">{% trans "開始長文解剖" %}</a>
+        </div>
+    </section>
+
+    <section>
+        <h3 style="margin-bottom: 1rem;">{% trans "公開解剖長文社區" %}</h3>
+
+        {% if public_analyses %}
+            <div class="analysis-grid">
+                {% for analysis in public_analyses %}
+                    <article class="analysis-card">
+                        <div>
+                            <div class="meta">{{ analysis.created_at|date:"Y-m-d" }} · {{ analysis.conclusion_status }}</div>
+                            <h3>{{ analysis.original_title }}</h3>
+                        </div>
+                        <p class="summary">{{ analysis.root_summary|default:analysis.original_text|truncatechars:160 }}</p>
+                        <div class="card-footer">
+                            <span class="view-badge">👁 {{ analysis.view_count }} {% trans "瀏覽次數" %}</span>
+                            <a href="{% url 'logic_lab_detail' analysis_id=analysis.id %}">{% trans "查看詳情" %}</a>
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="muted-empty">
+                {% trans "目前還沒有公開的長文解剖，成為第一位分享者吧。" %}
+            </div>
+        {% endif %}
+    </section>
+{% endblock %}

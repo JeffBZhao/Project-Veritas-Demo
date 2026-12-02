@@ -47,7 +47,7 @@
                     </div>
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px;">
                         <div>
-                            <small style="color: #888;">by <a href="{% url 'public_profile' rel.source.author.id %}" style="color: inherit;">{{ rel.source.author.display_id }}</a> • <time class="local-time" datetime="{{ rel.source.created_at|date:'c' }}">{{ rel.source.created_at|date:"Y-m-d H:i" }} (UTC)</time></small>
+                            <small style="color: #888;">{% trans "作者：" %}<a href="{% url 'public_profile' rel.source.author.id %}" style="color: inherit;">{{ rel.source.author.display_id }}</a>{% if rel.source.author.verification_status == 'UNVERIFIED' %}<span style="color: #b91c1c; font-weight: bold; margin-left: 6px;">⚠️ {% trans "未認證用戶" %}</span>{% elif rel.source.author.verification_status == 'DEMO_VERIFIED' %}<span style="color: #229954; font-weight: bold; margin-left: 6px;">✅ {% trans "已完成 Demo 認證" %}</span>{% endif %} • <time class="local-time" datetime="{{ rel.source.created_at|date:'c' }}">{{ rel.source.created_at|date:"Y-m-d H:i" }} (UTC)</time></small>
                             {% if rel.source.source_url %} <a href="{{ rel.source.source_url }}" target="_blank" class="source-link">🔗 {% trans "來源" %}</a> {% endif %}
                         </div>
                         {% if rel.source.status == 'ACTIVE' or rel.source.status == 'ARGUMENT' %}
@@ -124,7 +124,7 @@
                     </div>
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px;">
                         <div>
-                            <small style="color: #888;">by <a href="{% url 'public_profile' rel.source.author.id %}" style="color: inherit;">{{ rel.source.author.display_id }}</a> • <time class="local-time" datetime="{{ rel.source.created_at|date:'c' }}">{{ rel.source.created_at|date:"Y-m-d H:i" }} (UTC)</time></small>
+                            <small style="color: #888;">{% trans "作者：" %}<a href="{% url 'public_profile' rel.source.author.id %}" style="color: inherit;">{{ rel.source.author.display_id }}</a>{% if rel.source.author.verification_status == 'UNVERIFIED' %}<span style="color: #b91c1c; font-weight: bold; margin-left: 6px;">⚠️ {% trans "未認證用戶" %}</span>{% elif rel.source.author.verification_status == 'DEMO_VERIFIED' %}<span style="color: #229954; font-weight: bold; margin-left: 6px;">✅ {% trans "已完成 Demo 認證" %}</span>{% endif %} • <time class="local-time" datetime="{{ rel.source.created_at|date:'c' }}">{{ rel.source.created_at|date:"Y-m-d H:i" }} (UTC)</time></small>
                             {% if rel.source.source_url %} <a href="{{ rel.source.source_url }}" target="_blank" class="source-link">🔗 {% trans "來源" %}</a> {% endif %}
                         </div>
                         {% if rel.source.status == 'ACTIVE' or rel.source.status == 'ARGUMENT' %}

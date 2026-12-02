@@ -24,10 +24,10 @@
         {% if request.user == topic.author.user %}
             <form action="{% url 'topic_appeal' topic.id %}" method="post" style="margin-top: 15px; margin-bottom: 0; text-align: left;">
                 {% csrf_token %}
-                <label for="defendant_statement" style="color: #fff; font-size: 0.9em; font-weight: bold;">📝 申訴與反駁理由 (必填)：</label>
-                <textarea name="defendant_statement" id="defendant_statement" rows="3" placeholder="請向陪審團解釋為何您的發言並未違規..." required style="width: 100%; margin-top: 5px; padding: 10px; border-radius: 4px; border: none;"></textarea>
+                <label for="defendant_statement" style="color: #fff; font-size: 0.9em; font-weight: bold;">📝 {% trans "申訴與反駁理由 (必填)：" %}</label>
+                <textarea name="defendant_statement" id="defendant_statement" rows="3" placeholder="{% trans '請向陪審團解釋為何您的發言並未違規…' %}" required style="width: 100%; margin-top: 5px; padding: 10px; border-radius: 4px; border: none;"></textarea>
                 <div style="text-align: center; margin-top: 10px;">
-                    <button type="submit" style="background: white; color: #c0392b; border: none; padding: 8px 20px; border-radius: 4px; font-weight: bold; cursor: pointer;">⚖️ 提交申訴 (-5 AP)</button>
+                    <button type="submit" style="background: white; color: #c0392b; border: none; padding: 8px 20px; border-radius: 4px; font-weight: bold; cursor: pointer;">⚖️ {% trans "提交申訴 (-5 AP)" %}</button>
                 </div>
             </form>
         {% else %}
@@ -38,10 +38,15 @@
 
 <article>
     <header>
-        <small>{% trans "議題 ID:" %} #{{ topic.id }} | {% trans "發起人:" %} <a href="{% url 'public_profile' topic.author.id %}" style="color: inherit;">{{ topic.author.display_id }}</a> • <time class="local-time" datetime="{{ topic.created_at|date:'c' }}">{{ topic.created_at|date:"Y-m-d H:i" }} (UTC)</time></small>
+        <small>{% trans "議題 ID:" %} #{{ topic.id }} | {% trans "發起人:" %} <a href="{% url 'public_profile' topic.author.id %}" style="color: inherit;">{{ topic.author.display_id }}</a>{% if topic.author.verification_status == 'UNVERIFIED' %}<span style="color: #b91c1c; font-weight: bold; margin-left: 6px;">⚠️ {% trans "未認證用戶" %}</span>{% elif topic.author.verification_status == 'DEMO_VERIFIED' %}<span style="color: #229954; font-weight: bold; margin-left: 6px;">✅ {% trans "已完成 Demo 認證" %}</span>{% endif %} • <time class="local-time" datetime="{{ topic.created_at|date:'c' }}">{{ topic.created_at|date:"Y-m-d H:i" }} (UTC)</time></small>
     </header>
     <h2>
         {{ topic.title }}
+        {% if topic.author.verification_status == 'UNVERIFIED' %}
+            <span style="font-size: 0.5em; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; padding: 4px 8px; border-radius: 999px; vertical-align: middle; margin-left: 8px; font-weight: bold;">⚠️ {% trans "未認證用戶" %}</span>
+        {% elif topic.author.verification_status == 'DEMO_VERIFIED' %}
+            <span style="font-size: 0.5em; background: #eafaf1; color: #229954; border: 1px solid #b7ebc4; padding: 4px 8px; border-radius: 999px; vertical-align: middle; margin-left: 8px; font-weight: bold;">✅ {% trans "已完成 Demo 認證" %}</span>
+        {% endif %}
         {% if topic.ai_warning %}
             <span style="font-size: 0.5em; background-color: #fff3cd; color: #856404; padding: 4px 10px; border-radius: 6px; vertical-align: middle; border: 1px solid #ffeeba; margin-left: 10px; font-weight: normal; position: relative; top: -3px;" title="{{ topic.ai_warning }}">🤖 {% trans "AI 存疑:" %} {{ topic.ai_warning }}</span>
         {% endif %}
@@ -81,9 +86,10 @@
             <span style="color: #c0392b;"><strong>{{ stats.oppose_votes }}</strong> {% trans "反對票" %}</span>
         </div>
         <div class="stats-bar-container">
-            {% widthratio stats.support_votes stats.support_votes|add:stats.oppose_votes|default:1 100 as support_pct %}
-            <div class="stats-bar-support" style="width: {{ support_pct }}%;"></div>
-            <div class="stats-bar-oppose" style="flex-grow: 1;"></div>
+            {% if stats.total_votes %}
+                <div class="stats-bar-support" style="width: {{ stats.support_percentage }}%;"></div>
+                <div class="stats-bar-oppose" style="width: {{ stats.oppose_percentage }}%;"></div>
+            {% endif %}
         </div>
     </div>
     

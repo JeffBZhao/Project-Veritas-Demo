@@ -17,8 +17,7 @@
     <small style="color: #666;">
         🤖 {% trans "今日 AI 剩餘配額：" %} 
         <strong style="color: {% if profile.daily_ai_count >= 8 %}#c0392b{% else %}#27ae60{% endif %};">
-            <!-- 計算剩餘次數 -->
-            {{ 10|add:"-profile.daily_ai_count" }} / 10
+            {{ remaining_ai_quota }} / 10
         </strong>
     </small>
 </div>
@@ -55,6 +54,8 @@
                     {% csrf_token %}
                     <input type="hidden" name="title" value="{{ title }}">
                     <input type="hidden" name="support_reason" value="{{ support_reason }}">
+                    {% if analysis_id %}<input type="hidden" name="analysis_id" value="{{ analysis_id }}">{% endif %}
+                    {% if node_id %}<input type="hidden" name="node_id" value="{{ node_id }}">{% endif %}
                     <input type="hidden" name="force_submit" value="true">
                     <input type="hidden" name="temp_embedding" value="{{ temp_embedding }}">
                     <input type="hidden" name="ai_warning_tag" value="{{ ai_warning_tag }}">
@@ -69,14 +70,37 @@
             </div>
         {% endif %}
 
+        {% if lock_topic_title and from_analysis %}
+            <div style="margin: 16px 0; padding: 14px 16px; border: 1px solid #dbeafe; background: #f0f8ff; border-radius: 10px; color: #1d4ed8;">
+                <strong>🧠 {% trans "由邏輯解剖報告自動帶入" %}</strong>
+                <div style="margin-top: 6px; font-size: 0.92em;">
+                    {% trans "標題已從此圖譜的核心結論自動帶入，並鎖定為議題標題。建立後，這個議題會自動關聯回這份邏輯圖譜。" %}
+                </div>
+            </div>
+        {% endif %}
+        {% if from_analysis_node %}
+            <div style="margin: 16px 0; padding: 14px 16px; border: 1px solid #dbeafe; background: #f0f8ff; border-radius: 10px; color: #1d4ed8;">
+                <strong>🧠 {% trans "由邏輯圖譜論點自動帶入" %}</strong>
+                <div style="margin-top: 6px; font-size: 0.92em;">
+                    {% blocktrans with node_id=from_analysis_node.node_id %}建立後，此議題會自動關聯至論點 {{ node_id }}。{% endblocktrans %}
+                </div>
+            </div>
+        {% endif %}
+
         <div style="padding: 15px; background: #f8f9fa; border-radius: 8px; border: 1px solid #eee;">
             <h4 style="margin-top: 0; color: #2980b9;">{% if analysis or similar_topics %}✍️ {% trans "修改編輯區" %}{% else %}📝 {% trans "填寫議題內容" %}{% endif %}</h4>
             
             <form method="post" style="margin-top: 10px;">
                 {% csrf_token %}
+                {% if analysis_id %}
+                    <input type="hidden" name="analysis_id" value="{{ analysis_id }}">
+                {% endif %}
+                {% if node_id %}
+                    <input type="hidden" name="node_id" value="{{ node_id }}">
+                {% endif %}
                 <label>
                     <strong>{% trans "議題主張 (主論點)" %} <span style="color: red;">*</span></strong>
-                    <textarea name="title" rows="3" placeholder="{% trans '請使用完整的陳述句...' %}" required>{{ title|default:'' }}</textarea>
+                    <textarea name="title" rows="3" placeholder="{% trans '請使用完整的陳述句...' %}" required {% if lock_topic_title %}readonly{% endif %}>{{ title|default:'' }}</textarea>
                 </label>
                 
                 <label>

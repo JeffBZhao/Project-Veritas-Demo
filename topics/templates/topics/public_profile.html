@@ -26,6 +26,11 @@
 
     <div class="profile-header">
         <h2 style="margin-bottom: 5px;">{{ target.display_id }}</h2>
+        {% if target.verification_status == 'UNVERIFIED' %}
+            <div style="display: inline-block; margin-bottom: 12px; font-size: 0.8em; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 999px; padding: 5px 10px; font-weight: bold;">⚠️ {% trans "未認證用戶" %}</div>
+        {% elif target.verification_status == 'DEMO_VERIFIED' %}
+            <div style="display: inline-block; margin-bottom: 12px; font-size: 0.8em; background: #eafaf1; color: #229954; border: 1px solid #b7ebc4; border-radius: 999px; padding: 5px 10px; font-weight: bold;">✅ {% trans "已完成 Demo 認證" %}</div>
+        {% endif %}
         <!-- ✅ 加入了「註冊於」的顯示 -->
         <p style="color: #666; font-size: 0.9em; margin-bottom: 20px;">Veritas {% trans "公民檔案" %} | {% trans "註冊於:" %} {{ target.user.date_joined|date:"Y-m-d" }}</p>
         

@@ -4,25 +4,18 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.utils import timezone
 from django.db.models import Q
+from django.db import transaction
 from django.core.paginator import Paginator
 from django.db.models import Q, Count  # ✅ 確保引入了 Count
 import random
 import json
+import hashlib
 
 from django.utils.translation import gettext as _
 from topics.models import Topic, VoteRecord, MotionRecord, JuryTrial, JuryVote, Notification, ReputationLog, UserProfile
+from topics.models import select_random_jurors, CaseAssignment, CaseAuditLog, get_jury_threshold
 from topics.ai_utils import find_similar_topics
 from .users import get_and_refresh_profile, get_base_context
-
-def get_jury_threshold():
-    total_users = UserProfile.objects.count()
-    if total_users == 0: return 60.0
-    top_30_index = max(0, int(total_users * 0.3) - 1)
-    try:
-        dynamic_threshold = UserProfile.objects.order_by('-reputation')[top_30_index].reputation
-        return max(50.1, dynamic_threshold)
-    except:
-        return 60.0
 
 def settle_trial(trial):
     trial.status = 'CONCLUDED'
@@ -40,16 +33,16 @@ def settle_trial(trial):
         for v in voters:
             v.user.reputation -= 1.0
             v.user.save()
-            Notification.objects.create(user=v.user, message=f"⚖️ 【连坐扣分】您曾支持的議題「{title_snippet}」被法庭裁定違規。信譽分 -1.0。")
+            Notification.objects.create(user=v.user, message=_('⚖️ 【連帶扣分】您曾支持的議題「%(title)s」被法庭裁定違規。信譽分 -1.0。') % {'title': title_snippet})
             ReputationLog.objects.create(user=v.user, amount=-1.0, reason="支持的觀點被法庭判定違規 (連坐)", topic_id=topic.id)
 
         motioners = MotionRecord.objects.filter(topic=topic)
         for m in motioners:
             m.user.reputation += 1.0
             m.user.save()
-            Notification.objects.create(user=m.user, message=f"🎖️ 【舉報成功】您舉報的議題「{title_snippet}」被裁定違規。信譽分 +1.0。")
+            Notification.objects.create(user=m.user, message=_('🎖️ 【舉報成功】您舉報的議題「%(title)s」被裁定違規。信譽分 +1.0。') % {'title': title_snippet})
 
-        Notification.objects.create(user=topic.author, message=f"❌ 【申訴駁回】您的議題「{title_snippet}」被維持凍結，請謹慎發言。")
+        Notification.objects.create(user=topic.author, message=_('❌ 【申訴駁回】您的議題「%(title)s」維持凍結，請謹慎發言。') % {'title': title_snippet})
         ReputationLog.objects.create(user=topic.author, amount=0.0, reason="⚖️ 法庭終審裁定違規，申訴駁回 (實際 -10 扣分已在觸發熔斷時執行)", topic_id=topic.id)
     else:
         trial.verdict = 'INNOCENT'
@@ -64,50 +57,69 @@ def settle_trial(trial):
         topic.author.reputation += 10.0 
         topic.author.daily_ap += 5 
         topic.author.save()
-        Notification.objects.create(user=topic.author, message=f"🎉 【沉冤昭雪】您的議題「{title_snippet}」已獲平反！信譽分恢復 +10.0，退還 5 AP。")
+        Notification.objects.create(user=topic.author, message=_('🎉 【判決平反】您的議題「%(title)s」已獲平反！信譽分恢復 +10.0，退還 5 AP。') % {'title': title_snippet})
         ReputationLog.objects.filter(user=topic.author, topic_id=topic.id, amount=-10.0).delete()
 
         motioners = MotionRecord.objects.filter(topic=topic)
         for m in motioners:
             m.user.reputation -= 5.0 
             m.user.save()
-            Notification.objects.create(user=m.user, message=f"⚠️ 【惡意舉報】您舉報的議題「{title_snippet}」被法庭裁定合規。信譽分 -5.0。")
+            Notification.objects.create(user=m.user, message=_('⚠️ 【惡意舉報】您舉報的議題「%(title)s」被法庭裁定合規。信譽分 -5.0。') % {'title': title_snippet})
             ReputationLog.objects.create(user=m.user, amount=-5.0, reason="惡意提請動議，干擾社區秩序", topic_id=topic.id)
 
         voters = VoteRecord.objects.filter(topic=topic).exclude(user=topic.author)
         for v in voters:
-            Notification.objects.create(user=v.user, message=f"🛡️ 【虛驚一場】您支持的議題「{title_snippet}」已勝訴並解凍。")
+            Notification.objects.create(user=v.user, message=_('🛡️ 【確認無違規】您支持的議題「%(title)s」已勝訴並解凍。') % {'title': title_snippet})
     trial.save()
 
 @login_required
 def submit_motion(request, topic_id, motion_type):
     if request.method != 'POST': return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
+
+    valid_motion_types = {
+        'fallacy',
+        'ambiguous',
+        'inflammatory',
+        'duplicate',
+        'false_evidence',
+    }
+    if motion_type not in valid_motion_types:
+        messages.error(request, _("無效的程序性動議類型。"))
+        return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
     
     topic = get_object_or_404(Topic, pk=topic_id)
     profile = get_and_refresh_profile(request.user)
     reason = request.POST.get('reason', '').strip()[:500]
+
+    if topic.author_id == profile.id:
+        messages.error(request, _("您不能對自己發起的議題提交程序性動議。"))
+        return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
     
+    if profile.verification_status != 'DEMO_VERIFIED':
+        messages.error(request, _("🚫 您目前為 Ghost / Unverified 帳戶，無法提起司法動議。請先在個人設定頁完成 Demo 認證。"))
+        return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
+
     if topic.status in ['FROZEN', 'DISPROVEN']:
-        messages.error(request, "⚠️ 該議題已被凍結或判為違規，無法繼續提起動議。")
+        messages.error(request, _("⚠️ 該議題已被凍結或判為違規，無法繼續提起動議。"))
         return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
         
     try:
         if topic.jurytrial.verdict == 'INNOCENT':
-            messages.error(request, "🛡️ 此議題已在眾議庭中勝訴並獲得「社區豁免權」，無法再次被舉報。")
+            messages.error(request, _("🛡️ 此議題已在眾議庭中勝訴並獲得「社區豁免權」，無法再次被舉報。"))
             return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
     except JuryTrial.DoesNotExist: pass
     
     if profile.reputation < 40:
-        messages.error(request, "🚫 您的信譽分低於 40，已被限制使用「程序性動議」功能。")
+        messages.error(request, _("🚫 您的信譽分低於 40，已被限制使用「程序性動議」功能。"))
         return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
         
     if MotionRecord.objects.filter(user=profile, topic=topic, motion_type=motion_type).exists():
-        messages.warning(request, f"您已經提交過該動議，請勿重複提交。")
+        messages.warning(request, _("您已經提交過該動議，請勿重複提交。"))
         return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
     
     cost = 2
     if profile.daily_ap < cost:
-        messages.error(request, f"精力值不足！提起動議需要 {cost} AP。")
+        messages.error(request, _("精力值不足！提起動議需要 %(cost)s AP。") % {'cost': cost})
         return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
 
     if motion_type == 'fallacy': topic.motion_fallacy += 1
@@ -124,16 +136,20 @@ def submit_motion(request, topic_id, motion_type):
         if previous_status != 'FROZEN' and topic.status == 'FROZEN':
             topic.author.reputation -= 10
             topic.author.save()
-            messages.warning(request, f"該議題已被爭議凍結，發起人信譽分 -10。")
+            messages.warning(request, _("該議題已被爭議凍結，發起人信譽分 -10。"))
             ReputationLog.objects.create(user=topic.author, amount=-10.0, reason="發布的議題觸發大量爭議動議，被強制熔斷", topic_id=topic.id)
             title_snippet = topic.title[:40] + ("..." if len(topic.title) > 40 else "")
-            Notification.objects.create(user=topic.author, category='SYSTEM', message=f"🛑 【強制熔斷】您的議題「{title_snippet}」已被強制凍結且扣除 10 信譽分。")
+            Notification.objects.create(
+                user=topic.author,
+                category='SYSTEM',
+                message=_('🛑 【強制熔斷】您的議題「%(title)s」已被強制凍結且扣除 10 信譽分。') % {'title': title_snippet},
+            )
             
     profile.daily_ap -= cost
     profile.save()
     
     MotionRecord.objects.create(user=profile, topic=topic, motion_type=motion_type, reason=reason)
-    messages.info(request, "動議已提交。")
+    messages.info(request, _("動議已提交。"))
     return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
 
 @login_required
@@ -144,14 +160,17 @@ def appeal_topic(request, topic_id):
     
     defendant_statement = request.POST.get('defendant_statement', '').strip()
     
+    if profile.verification_status != 'DEMO_VERIFIED':
+        messages.error(request, _("🚫 您目前為 Ghost / Unverified 帳戶，無法使用司法申訴權。請先完成 Demo 認證。"))
+        return redirect('topic_detail', topic_id=topic.id)
     if topic.author != profile:
-        messages.error(request, "只有發起人可以申訴。")
+        messages.error(request, _("只有發起人可以申訴。"))
         return redirect('topic_detail', topic_id=topic.id)
     if topic.status != 'FROZEN':
-        messages.error(request, "該議題未被凍結。")
+        messages.error(request, _("該議題未被凍結。"))
         return redirect('topic_detail', topic_id=topic.id)
     if profile.daily_ap < 5:
-        messages.error(request, "AP 不足！提交申訴需要 5 AP。")
+        messages.error(request, _("AP 不足！提交申訴需要 5 AP。"))
         return redirect('topic_detail', topic_id=topic.id)
         
     trial, created = JuryTrial.objects.get_or_create(topic=topic, defaults={'status': 'RECRUITING'})
@@ -161,12 +180,12 @@ def appeal_topic(request, topic_id):
         trial.save()
         
     if not created and trial.status != 'RECRUITING':
-         messages.info(request, "此案已經在審理中。")
+         messages.info(request, _("此案已經在審理中。"))
          return redirect('topic_detail', topic_id=topic.id)
          
     profile.daily_ap -= 5
     profile.save()
-    messages.success(request, "⚖️ 申訴已提交 (-5 AP)！案件已進入眾議庭排隊。")
+    messages.success(request, _("⚖️ 申訴已提交 (-5 AP)！案件已進入眾議庭排隊。"))
     return redirect('topic_detail', topic_id=topic.id)
 
 @login_required
@@ -204,11 +223,11 @@ def court_index(request):
     trials_page = paginator.get_page(page_number)
     
     MOTION_LABELS = {
-        'fallacy': '🧠 邏輯謬誤',
-        'ambiguous': '😶‍🌫️ 定義不清',
-        'inflammatory': '🔥 情緒引戰',
-        'duplicate': '♻️ 重複議題',
-        'false_evidence': '🤥 虛假證據',
+        'fallacy': _('🧠 邏輯謬誤'),
+        'ambiguous': _('😶‍🌫️ 定義不清'),
+        'inflammatory': _('🔥 情緒引戰'),
+        'duplicate': _('♻️ 重複議題'),
+        'false_evidence': _('🤥 虛假證據'),
     }
 
     history = []
@@ -255,21 +274,21 @@ def court_index(request):
         })
         
     dynamic_threshold = get_jury_threshold()
-    can_judge = profile.reputation >= 60 or (profile.reputation >= dynamic_threshold and profile.reputation > 50)
+    can_judge = profile.is_demo_verified and profile.reputation >= dynamic_threshold
     
+    today_votes = JuryVote.objects.filter(juror=profile, created_at__date=timezone.now().date()).count()
     context.update({
         'history': history, 
         'trials_page': trials_page,  
         'profile': profile, 
         'dynamic_threshold': dynamic_threshold, 
         'can_judge': can_judge,
+        'today_votes': today_votes,
+        'remaining_hearings': max(0, 3 - today_votes),
+        'can_judge_today': can_judge and today_votes < 3,
         'query': query,
         'sort_by': sort_by # ✅ 傳遞給前端
     })
-    
-    today_votes = JuryVote.objects.filter(juror=profile, created_at__date=timezone.now().date()).count()
-    context['today_votes'] = today_votes
-    context['can_judge_today'] = can_judge and today_votes < 3
     return render(request, 'topics/court_index.html', context)
 
 
@@ -282,8 +301,12 @@ def review_trial(request, trial_id, review_type):
     profile = get_and_refresh_profile(request.user)
     trial = get_object_or_404(JuryTrial, pk=trial_id)
     
+    if profile.verification_status != 'DEMO_VERIFIED':
+        messages.error(request, _("🚫 未認證帳戶無法參與公眾覆核。"))
+        return redirect('courtroom')
+
     if trial.status != 'CONCLUDED':
-        messages.error(request, "該案件尚未結案，無法評價。")
+        messages.error(request, _("該案件尚未結案，無法評價。"))
         return redirect('courtroom')
 
     # 🔥 新增：後端硬防護，嚴禁利益相關者投票
@@ -293,19 +316,19 @@ def review_trial(request, trial_id, review_type):
         trial.votes.filter(juror=profile).exists()
     )
     if is_involved:
-        messages.error(request, "🚫 利益相關者（原告/被告/陪審員）須遵守迴避原則，無法參與該案的公眾覆核。")
+        messages.error(request, _("🚫 利益相關者（原告/被告/陪審員）須遵守迴避原則，無法參與該案的公眾覆核。"))
         return redirect('courtroom')
         
     # ... (下方保留原有的 TrialReview 創建邏輯) ...
     from topics.models import TrialReview
     if TrialReview.objects.filter(trial=trial, user=profile).exists():
-        messages.warning(request, "您已經對此判決表態過了。")
+        messages.warning(request, _("您已經對此判決表態過了。"))
         return redirect('courtroom')
         
     is_fair = (review_type == 'fair')
     TrialReview.objects.create(trial=trial, user=profile, is_fair=is_fair)
     
-    messages.success(request, "表態成功！您的意見已記錄入案宗。")
+    messages.success(request, _("表態成功！您的意見已記錄入案宗。"))
     return redirect('courtroom')
 
 @login_required
@@ -315,8 +338,12 @@ def court_assign(request):
     current_lang = request.LANGUAGE_CODE
     
     dynamic_threshold = get_jury_threshold()
-    can_judge = profile.reputation >= 60 or (profile.reputation >= dynamic_threshold and profile.reputation > 50)
+    can_judge = profile.is_demo_verified and profile.reputation >= dynamic_threshold
     
+    if profile.verification_status != 'DEMO_VERIFIED':
+        context['reason'] = _('您目前為 Ghost / Unverified 帳戶，司法權被暫時剝奪。請先在個人設定中完成 Demo 認證。')
+        return render(request, 'topics/court_denied.html', context)
+
     if not can_judge:
         context['reason'] = _('您目前的信譽分為 %(rep)s。進入眾議庭需要滿足：信譽分達到 60 分，或排名前 30%% (當前動態門檻: %(threshold)s 分)。') % {
             'rep': f"{profile.reputation:.1f}",
@@ -328,16 +355,48 @@ def court_assign(request):
         context['reason'] = _('您今日的陪審履職次數已達上限 (3次)。請明天再來。')
         return render(request, 'topics/court_denied.html', context)
 
-    candidates = JuryTrial.objects.filter(status='RECRUITING', topic__language=current_lang)
+    candidates = list(JuryTrial.objects.filter(status='RECRUITING', topic__language=current_lang))
     valid_trials = [t for t in candidates if t.topic.author != profile and not JuryVote.objects.filter(trial=t, juror=profile).exists()]
-    
-    if not valid_trials: return render(request, 'topics/court_empty.html', context)
-    
-    selected_trial = random.choice(valid_trials)
-    
+
+    if not valid_trials:
+        return render(request, 'topics/court_empty.html', context)
+
+    # Try to find a trial where this user is in the secure selected list (blind assignment)
+    selected_trial = None
+    selected_assignment = None
+    for t in valid_trials:
+        # ensure an assignment exists for the trial
+        assignment = CaseAssignment.objects.filter(trial=t).order_by('-created_at').first()
+        if not assignment:
+            # create assignment using secure backend selection
+            assignment, selected_ids = select_random_jurors(t.topic)
+        else:
+            selected_ids = assignment.selected_ids()
+
+        if assignment and profile.id in selected_ids:
+            selected_trial = t
+            selected_assignment = assignment
+            break
+
+    if not selected_trial:
+        # user wasn't selected in current pools
+        context['reason'] = _('目前尚未抽中您出庭，請稍後再試或等待更多案件。')
+        return render(request, 'topics/court_empty.html', context)
+
     motions = MotionRecord.objects.filter(topic=selected_trial.topic).select_related('user')
     context['trial'] = selected_trial
     context['motions'] = motions
+    context['assignment'] = selected_assignment
+    # compute anonymized label for current user
+    try:
+        anon_label = None
+        if selected_assignment:
+            ids = selected_assignment.selected_ids()
+            if profile.id in ids:
+                anon_label = f"Juror {ids.index(profile.id)+1}"
+        context['anon_label'] = anon_label
+    except Exception:
+        context['anon_label'] = None
     
     court_similar_topics = []
     if selected_trial.topic.embedding_json:
@@ -351,23 +410,76 @@ def court_assign(request):
     return render(request, 'topics/court_vote.html', context)
 
 @login_required
+@transaction.atomic
 def jury_vote(request, trial_id):
     if request.method != 'POST': return redirect('courtroom')
+    trial = get_object_or_404(
+        JuryTrial.objects.select_for_update(),
+        pk=trial_id,
+    )
+
+    if trial.status != 'RECRUITING':
+        messages.error(request, _("此案件目前不接受陪審投票。"))
+        return redirect('courtroom')
+
     profile = get_and_refresh_profile(request.user)
-    trial = get_object_or_404(JuryTrial, pk=trial_id)
+    profile = UserProfile.objects.select_for_update().get(pk=profile.pk)
     
+    if profile.verification_status != 'DEMO_VERIFIED':
+        messages.error(request, _("🚫 您目前為 Ghost / Unverified 帳戶，無司法投票權。"))
+        return redirect('courtroom')
+
+    today_votes = JuryVote.objects.filter(
+        juror=profile,
+        created_at__date=timezone.now().date(),
+    ).count()
+    if today_votes >= 3:
+        messages.error(request, _("您今日的陪審履職次數已達上限 (3次)。請明天再來。"))
+        return redirect('courtroom')
+
+    # ensure the juror is part of the current assignment for this trial
+    latest_assignment = CaseAssignment.objects.filter(trial=trial).order_by('-created_at').first()
+    if not latest_assignment:
+        messages.error(request, _("該案件尚未完成陪審員抽籤，無法投票。"))
+        return redirect('courtroom')
+
+    selected_ids = latest_assignment.selected_ids()
+    if profile.id not in selected_ids:
+        messages.error(request, _("您並非此案被抽中的陪審員，無法投票。"))
+        return redirect('courtroom')
+
     if JuryVote.objects.filter(trial=trial, juror=profile).exists():
-        messages.error(request, "您已經對此案投過票了。")
+        messages.error(request, _("您已經對此案投過票了。"))
         return redirect('courtroom')
         
     vote_val = request.POST.get('vote')
     comment = request.POST.get('comment', '').strip()[:500]
     
     if vote_val in ['GUILTY', 'INNOCENT']:
-        JuryVote.objects.create(trial=trial, juror=profile, vote=vote_val, comment=comment)
+        v = JuryVote.objects.create(trial=trial, juror=profile, vote=vote_val, comment=comment)
+
+        # create audit entry for the vote (store anonymized juror label)
+        try:
+            anon_label = None
+            if latest_assignment:
+                ids = latest_assignment.selected_ids()
+                if profile.id in ids:
+                    anon_label = f"Juror {ids.index(profile.id)+1}"
+            ballot_payload = json.dumps({
+                'trial_id': trial.id,
+                'assignment_id': latest_assignment.assignment_id if latest_assignment else None,
+                'anonymized_juror': anon_label,
+                'vote': vote_val,
+                'comment': comment,
+            })
+            ballot_hash = hashlib.sha256((ballot_payload + str(timezone.now().timestamp())).encode()).hexdigest()
+            CaseAuditLog.objects.create(trial=trial, event_type='vote_cast', payload=ballot_payload, event_hash=ballot_hash)
+        except Exception:
+            pass
+
         profile.daily_ap += 2
         profile.save()
         if trial.votes.count() >= trial.required_jurors:
             settle_trial(trial)
-        messages.success(request, "判決已提交！感謝您維護社區正義，獎勵 2 AP。")
+        messages.success(request, _("判決已提交！感謝您維護社區正義，獎勵 2 AP。"))
     return redirect('courtroom')

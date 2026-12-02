@@ -29,7 +29,7 @@ MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',  # 生產環境靜態檔案處理
     'django.contrib.sessions.middleware.SessionMiddleware',
-    'django.middleware.locale.LocaleMiddleware',  # 多語言切換
+    'config.middleware.DefaultEnglishLocaleMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
@@ -78,14 +78,16 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 # 國際化配置 (i18n)
+# Traditional Chinese is the source language; middleware keeps the UI default English.
 LANGUAGE_CODE = 'zh-hant'
+DEFAULT_UI_LANGUAGE = 'en'
 TIME_ZONE = 'UTC'
 USE_I18N = True
 USE_TZ = True
 
 LANGUAGES = [
     ('zh-hant', _('繁體中文')),
-    ('en', _('English')),
+    ('en', _('英語')),
 ]
 
 LOCALE_PATHS = [os.path.join(BASE_DIR, 'locale')]

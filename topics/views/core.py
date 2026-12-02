@@ -8,7 +8,7 @@ from django.core.paginator import Paginator
 from django.utils.translation import gettext as _
 import json
 
-from topics.models import Topic, Relation, VoteRecord, JuryTrial, Tag, WormholeLink
+from topics.models import ArgumentNode, Topic, Relation, VoteRecord, JuryTrial, Tag, WormholeLink, ArticleAnalysis
 from topics.forms import ArgumentForm
 from topics.ai_utils import get_embedding, find_similar_topics, analyze_content
 from .users import get_and_refresh_profile, get_base_context
@@ -20,9 +20,9 @@ def index(request):
     current_lang = request.LANGUAGE_CODE
     
     base_topics = Topic.objects.filter(language=current_lang, status__in=['ACTIVE', 'FROZEN']).annotate(
-        args_support=Coalesce(Sum('incoming_links__source__upvotes', filter=Q(incoming_links__relation_type='SUPPORT')), 0),
-        args_oppose=Coalesce(Sum('incoming_links__source__upvotes', filter=Q(incoming_links__relation_type='OPPOSE')), 0),
-        heat_score=F('args_support') + F('args_oppose')
+        total_support=Coalesce(Sum('incoming_links__source__upvotes', filter=Q(incoming_links__relation_type='SUPPORT')), 0),
+        total_oppose=Coalesce(Sum('incoming_links__source__upvotes', filter=Q(incoming_links__relation_type='OPPOSE')), 0),
+        heat_score=F('total_support') + F('total_oppose')
     ).order_by('-heat_score', '-created_at')
 
     hot_paginator = Paginator(base_topics, 10) 
@@ -31,6 +31,14 @@ def index(request):
 
     hot_topics = []
     for topic in hot_topics_page:
+        topic.total_votes = topic.total_support + topic.total_oppose
+        topic.support_percentage = (
+            round(topic.total_support * 100 / topic.total_votes)
+            if topic.total_votes else 0
+        )
+        topic.oppose_percentage = (
+            100 - topic.support_percentage if topic.total_votes else 0
+        )
         topic.top_support = topic.incoming_links.filter(relation_type='SUPPORT').order_by('-source__upvotes').first()
         if topic.top_support: topic.top_support = topic.top_support.source
         topic.top_oppose = topic.incoming_links.filter(relation_type='OPPOSE').order_by('-source__upvotes').first()
@@ -185,7 +193,7 @@ def topic_detail(request, topic_id):
                     for t_name in tags_list:
                         t_name = t_name.strip().strip('#')
                         if t_name:
-                            tag_obj, _ = Tag.objects.get_or_create(name=t_name, language=current_lang)
+                            tag_obj, _created = Tag.objects.get_or_create(name=t_name, language=current_lang)
                             new_argument.tags.add(tag_obj)
                             
                 VoteRecord.objects.create(user=profile, topic=new_argument)
@@ -198,7 +206,11 @@ def topic_detail(request, topic_id):
                     Notification.objects.create(
                         user=topic.author,
                         category='SOCIAL',
-                        message=f"💬 {profile.display_id} 對您的議題「{title_snippet}」發表了{stance_str}。"
+                        message=_('💬 %(display_id)s 對您的議題「%(title)s」發表了%(stance)s。') % {
+                            'display_id': profile.display_id,
+                            'title': title_snippet,
+                            'stance': stance_str,
+                        }
                     )
 
                 if force_submit: messages.warning(request, _("⚠️ 觀點已強制發布，並標記了 AI 存疑標籤。"))
@@ -212,6 +224,18 @@ def topic_detail(request, topic_id):
 
     supports = list(incoming_relations.filter(relation_type='SUPPORT').order_by('-source__upvotes'))
     opposes = list(incoming_relations.filter(relation_type='OPPOSE').order_by('-source__upvotes'))
+    support_votes = sum(relation.source.upvotes for relation in supports)
+    oppose_votes = sum(relation.source.upvotes for relation in opposes)
+    total_votes = support_votes + oppose_votes
+    support_percentage = round(support_votes * 100 / total_votes) if total_votes else 0
+    oppose_percentage = 100 - support_percentage if total_votes else 0
+    total_motions = sum((
+        topic.motion_fallacy,
+        topic.motion_ambiguous,
+        topic.motion_inflammatory,
+        topic.motion_duplicate,
+        topic.motion_false_evidence,
+    ))
 
     wormhole_data = None
     wormhole = WormholeLink.objects.filter(Q(topic_a=topic) | Q(topic_b=topic)).first()
@@ -219,13 +243,24 @@ def topic_detail(request, topic_id):
         resonant_topic = wormhole.topic_b if wormhole.topic_a == topic else wormhole.topic_a
         res_supports = Relation.objects.filter(target=resonant_topic, relation_type='SUPPORT').order_by('-source__upvotes')
         res_opposes = Relation.objects.filter(target=resonant_topic, relation_type='OPPOSE').order_by('-source__upvotes')
-        lang_display = 'English' if resonant_topic.language == 'en' else '繁體中文'
+        lang_display = _('英語') if resonant_topic.language == 'en' else _('繁體中文')
+        support_count = sum(rel.source.upvotes for rel in res_supports)
+        oppose_count = sum(rel.source.upvotes for rel in res_opposes)
+        resonant_total_votes = support_count + oppose_count
+        resonant_support_percentage = (
+            round(support_count * 100 / resonant_total_votes) if resonant_total_votes else 0
+        )
         wormhole_data = {
             'similarity': wormhole.similarity_score,
             'topic': resonant_topic,
             'lang_display': lang_display,
-            'support_count': sum(rel.source.upvotes for rel in res_supports),
-            'oppose_count': sum(rel.source.upvotes for rel in res_opposes),
+            'support_count': support_count,
+            'oppose_count': oppose_count,
+            'total_votes': resonant_total_votes,
+            'support_percentage': resonant_support_percentage,
+            'oppose_percentage': (
+                100 - resonant_support_percentage if resonant_total_votes else 0
+            ),
             'top_support': res_supports.first().source if res_supports.exists() else None,
             'top_oppose': res_opposes.first().source if res_opposes.exists() else None,
         }
@@ -277,11 +312,29 @@ def topic_detail(request, topic_id):
     context = get_base_context(request)
     context.update({
         'topic': topic, 'supports': supports, 'opposes': opposes,
+        'stats': {
+            'support_votes': support_votes,
+            'oppose_votes': oppose_votes,
+            'total_votes': total_votes,
+            'total_motions': total_motions,
+            'support_percentage': support_percentage,
+            'oppose_percentage': oppose_percentage,
+        },
         'topic_is_immune': topic_is_immune, 
         'form': form,
         'graph_nodes_json': json.dumps(graph_nodes), 'graph_edges_json': json.dumps(graph_edges),
         'wormhole_data': wormhole_data, 
+        'topic_i18n': {
+            'share_image_failed': _('生成分享圖失敗，請稍後再試。'),
+            'generating': _('⏳ 生成中...'),
+        },
     })
+    if request.user.is_authenticated:
+        profile = get_and_refresh_profile(request.user)
+        context['profile'] = profile
+        context['remaining_ai_quota'] = max(0, AI_LIMIT_PER_DAY - profile.daily_ai_count)
+    else:
+        context['remaining_ai_quota'] = AI_LIMIT_PER_DAY
     if ai_context: context.update(ai_context)
     return render(request, 'topics/detail.html', context)
 
@@ -289,7 +342,38 @@ def topic_detail(request, topic_id):
 def create_topic(request):
     profile = get_and_refresh_profile(request.user)
     context = get_base_context(request)
-    current_lang = request.LANGUAGE_CODE 
+    context.update({
+        'profile': profile,
+        'remaining_ai_quota': max(0, AI_LIMIT_PER_DAY - profile.daily_ai_count),
+    })
+    current_lang = request.LANGUAGE_CODE
+    source_analysis = None
+    analysis_id = request.GET.get('analysis_id') or request.POST.get('analysis_id')
+    node_id = request.GET.get('node_id') or request.POST.get('node_id')
+    source_node = None
+
+    if analysis_id:
+        source_analysis = ArticleAnalysis.objects.filter(id=analysis_id).first()
+        if source_analysis:
+            context['analysis_id'] = str(source_analysis.id)
+            context['from_analysis'] = source_analysis
+            if node_id:
+                source_node = get_object_or_404(
+                    ArgumentNode,
+                    analysis=source_analysis,
+                    node_id=node_id,
+                )
+                context['node_id'] = source_node.node_id
+                context['from_analysis_node'] = source_node
+                if not request.POST:
+                    context['title'] = source_node.node_text
+            else:
+                context['lock_topic_title'] = True
+                context['analysis_title_hint'] = source_analysis.original_title
+                context['analysis_source_summary'] = source_analysis.root_summary or source_analysis.original_text[:200]
+                if not request.POST:
+                    context['title'] = source_analysis.original_title
+                    context['source_url'] = source_analysis.source_url or ''
     
     if request.method == 'GET': 
         return render(request, 'topics/create_topic.html', context)
@@ -304,6 +388,8 @@ def create_topic(request):
         source_url = request.POST.get('source_url', '')
         evidence_level = int(request.POST.get('evidence_level', 0)) 
         force_submit = request.POST.get('force_submit') == 'true'
+        if not title and source_analysis:
+            title = source_analysis.original_title
         
         if not source_url.strip(): evidence_level = 0
         if not title:
@@ -323,6 +409,7 @@ def create_topic(request):
             # ✅ 計數增加
             profile.daily_ai_count += 1
             profile.save()
+            context['remaining_ai_quota'] = max(0, AI_LIMIT_PER_DAY - profile.daily_ai_count)
 
             needs_warning = False
             if similar_topics: needs_warning = True
@@ -334,6 +421,8 @@ def create_topic(request):
                 context.update({
                     'title': title, 'support_reason': support_reason, 'evidence_level': evidence_level,
                     'source_url': source_url, 'similar_topics': similar_topics, 'analysis': analysis,
+                    'analysis_id': str(source_analysis.id) if source_analysis else '',
+                    'node_id': source_node.node_id if source_node else '',
                     'temp_embedding': json.dumps(embedding) if embedding else "",
                     'ai_tags_json': json.dumps(analysis.get('tags', [])),
                     'ai_warning_tag': analysis.get('fallacy_type', _('疑似違規')) if analysis and analysis.get('fallacy_type') else _('疑似重複')
@@ -361,11 +450,19 @@ def create_topic(request):
             language=current_lang, status='ACTIVE', upvotes=1, 
             embedding_json=temp_embedding, ai_warning=ai_warning_tag if force_submit else ""
         )
+
+        if source_analysis and source_node:
+            source_node.matched_topic = new_topic
+            source_node.match_similarity = 100.0
+            source_node.save(update_fields=['matched_topic', 'match_similarity'])
+        elif source_analysis:
+            source_analysis.topic = new_topic
+            source_analysis.save(update_fields=['topic'])
         
         for t_name in tags_list:
             t_name = t_name.strip().strip('#')
             if t_name:
-                tag_obj, _ = Tag.objects.get_or_create(name=t_name, language=current_lang) 
+                tag_obj, _created = Tag.objects.get_or_create(name=t_name, language=current_lang)
                 new_topic.tags.add(tag_obj)
                 
         VoteRecord.objects.create(user=profile, topic=new_topic)
@@ -412,7 +509,10 @@ def vote(request, topic_id, vote_type):
             Notification.objects.create(
                 user=topic.author,
                 category='SOCIAL',
-                message=f"👍 您的觀點「{title_snippet}」獲得了 {profile.display_id} 的點讚支持！"
+                message=_('👍 您的觀點「%(title)s」獲得了 %(display_id)s 的點讚支持！') % {
+                    'title': title_snippet,
+                    'display_id': profile.display_id,
+                }
             )
         messages.success(request, _("投票成功！"))
     return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
@@ -450,7 +550,7 @@ def activate_topic(request, topic_id):
             for t_name in tags_list:
                 t_name = t_name.strip().strip('#')
                 if t_name:
-                    tag_obj, _ = Tag.objects.get_or_create(name=t_name, language=current_lang) 
+                    tag_obj, _created = Tag.objects.get_or_create(name=t_name, language=current_lang)
                     topic.tags.add(tag_obj)
         except: pass
             

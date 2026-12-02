@@ -1,30 +1,57 @@
 from django.db import models
+from django.db.models import Count
 from django.contrib.auth.models import User
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+import secrets
+import json
+import uuid
+import hashlib
+from datetime import timedelta
 
 class UserProfile(models.Model):
+    VERIFICATION_STATUS_CHOICES = [
+        ('UNVERIFIED', _('Ghost / Unverified')),
+        ('DEMO_VERIFIED', _('Demo Verified')),
+    ]
+
     user = models.OneToOneField(User, on_delete=models.CASCADE)
     display_id = models.CharField("匿名顯示ID", max_length=50) 
     reputation = models.FloatField("信譽分", default=50.0, db_index=True)
     daily_ap = models.IntegerField("今日剩餘AP", default=10)
     daily_ai_count = models.PositiveIntegerField(default=0)
+    verification_status = models.CharField(
+        "驗證狀態",
+        max_length=20,
+        choices=VERIFICATION_STATUS_CHOICES,
+        default='UNVERIFIED',
+        db_index=True,
+    )
+    agreed_demo_terms = models.BooleanField("已同意 Demo 認證聲明", default=False)
+    verification_accepted_at = models.DateTimeField("Demo 認證時間", null=True, blank=True)
     last_active_date = models.DateField("上次活躍日期", default=timezone.now)
     last_name_change = models.DateTimeField("上次改名時間", null=True, blank=True)
 
     def __str__(self):
         return self.display_id
+
+    @property
+    def is_demo_verified(self):
+        return self.verification_status == 'DEMO_VERIFIED'
     
     def refresh_ap_if_needed(self):
         today = timezone.now().date()
         if self.last_active_date < today:
-            if self.reputation >= 50:
+            if self.verification_status == 'UNVERIFIED':
+                self.daily_ap = 5
+            elif self.reputation >= 50:
                 bonus = int((self.reputation - 50) / 10)
                 self.daily_ap = min(10 + bonus, 20)
             else:
                 penalty = int((50 - self.reputation) / 10)
-                self.daily_ap = max(10 - penalty, 3) 
-                
+                self.daily_ap = max(10 - penalty, 3)
+
+            self.daily_ai_count = 0
             self.last_active_date = today
             self.save()
 
@@ -199,3 +226,297 @@ class TrialReview(models.Model):
 
     class Meta:
         unique_together = ('trial', 'user') # 每人對每個判例只能表態一次
+
+
+class ArticleAnalysis(models.Model):
+    """長文邏輯解剖記錄：將文章拆解為前提 / 中間結論 / 最終結論的 DAG。"""
+    STATUS_CHOICES = [
+        ('PENDING', _('待處理')),
+        ('PROCESSING', _('處理中')),
+        ('COMPLETED', _('已完成')),
+        ('FAILED', _('失敗')),
+    ]
+    CONCLUSION_CHOICES = [
+        ('TRUE', _('真')),
+        ('FALSE', _('假')),
+        ('UNKNOWN', _('未知')),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='article_analyses', verbose_name=_('提交者'))
+    topic = models.ForeignKey('Topic', on_delete=models.SET_NULL, null=True, blank=True, related_name='article_analyses', verbose_name=_('關聯議題'))
+    original_title = models.CharField(_('原文標題'), max_length=500)
+    original_text = models.TextField(_('原文內容'))
+    source_url = models.URLField(_('來源連結'), blank=True)
+    dag_json = models.JSONField(_('DAG 圖結構'), blank=True, null=True)
+    root_summary = models.TextField(_('結論摘要'), blank=True)
+    conclusion_status = models.CharField(_('根結論狀態'), max_length=20, choices=CONCLUSION_CHOICES, default='UNKNOWN', db_index=True)
+    status = models.CharField(_('處理狀態'), max_length=20, choices=STATUS_CHOICES, default='PENDING', db_index=True)
+    language = models.CharField(_('輸出語言'), max_length=20, default='zh-hant', db_index=True)
+    is_public = models.BooleanField(_('公開報告'), default=False, db_index=True)
+    view_count = models.PositiveIntegerField(_('瀏覽次數'), default=0, db_index=True)
+    created_at = models.DateTimeField(_('建立時間'), auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        title = self.original_title[:50]
+        return f"{title} ({self.status})" if self.original_title else f"Analysis ({self.status})"
+
+
+class ArgumentNode(models.Model):
+    """DAG 節點：前提、結論、證據、反駁等。"""
+    NODE_TYPE_CHOICES = [
+        ('PREMISE', _('前提')),
+        ('CONCLUSION', _('結論')),
+        ('EVIDENCE', _('證據')),
+        ('COUNTERARGUMENT', _('反駁')),
+        ('ASSUMPTION', _('假設')),
+    ]
+    RELATION_CHOICES = [
+        ('AND', 'AND'),
+        ('OR', 'OR'),
+        ('NONE', 'NONE'),
+    ]
+    STATUS_CHOICES = [
+        ('TRUE', _('真')),
+        ('FALSE', _('假')),
+        ('UNKNOWN', _('未知')),
+    ]
+
+    analysis = models.ForeignKey(ArticleAnalysis, on_delete=models.CASCADE, related_name='nodes', verbose_name=_('分析記錄'))
+    node_id = models.CharField(_('節點ID'), max_length=64, db_index=True)
+    parent = models.ForeignKey('self', on_delete=models.CASCADE, null=True, blank=True, related_name='children', verbose_name=_('父節點'))
+    node_text = models.TextField(_('節點文本'))
+    node_type = models.CharField(_('節點類型'), max_length=20, choices=NODE_TYPE_CHOICES, default='PREMISE', db_index=True)
+    relation_type = models.CharField(_('邏輯門'), max_length=20, choices=RELATION_CHOICES, default='NONE', db_index=True)
+    node_status = models.CharField(_('節點狀態'), max_length=20, choices=STATUS_CHOICES, default='UNKNOWN', db_index=True)
+    matched_topic = models.ForeignKey('Topic', on_delete=models.SET_NULL, null=True, blank=True, related_name='matched_argument_nodes', verbose_name=_('匹配議題'))
+    match_similarity = models.FloatField(_('相似度'), default=0.0)
+    confidence = models.FloatField(_('置信度'), default=0.0)
+    order = models.IntegerField(_('順序'), default=0)
+    meta = models.JSONField(_('額外元資料'), default=dict, blank=True)
+
+    class Meta:
+        unique_together = ('analysis', 'node_id')
+        ordering = ['analysis', 'order', 'id']
+
+    def __str__(self):
+        return f"{self.analysis_id}:{self.node_id}"
+
+
+# -------------------- New models for juror eligibility, assignment, challenges, and audit --------------------
+class JurorEligibility(models.Model):
+    user = models.OneToOneField(UserProfile, on_delete=models.CASCADE, related_name='juror_eligibility')
+    eligible = models.BooleanField("是否在候選池", default=False, db_index=True)
+    reason = models.CharField("不合格原因", max_length=255, blank=True, null=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.user.display_id}: {'ELIGIBLE' if self.eligible else 'INELIGIBLE'}"
+
+
+class CaseAssignment(models.Model):
+    assignment_id = models.CharField(max_length=64, unique=True, db_index=True)
+    trial = models.ForeignKey(JuryTrial, on_delete=models.CASCADE, related_name='assignments')
+    # store anonymized juror identifiers as JSON list (do NOT expose real ids in frontend)
+    selected_ids_json = models.TextField(blank=True, null=True)
+    eligible_pool_size = models.IntegerField(default=0)
+    hash_seed = models.CharField(max_length=128, blank=True, null=True)
+    chosen_by = models.CharField(max_length=100, default='system')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def selected_ids(self):
+        try:
+            return json.loads(self.selected_ids_json or '[]')
+        except Exception:
+            return []
+
+    def __str__(self):
+        return f"Assignment {self.assignment_id} for trial {self.trial_id}"
+
+
+class CaseChallenge(models.Model):
+    trial = models.ForeignKey(JuryTrial, on_delete=models.CASCADE, related_name='challenges')
+    challenger = models.ForeignKey(UserProfile, on_delete=models.CASCADE)
+    reason = models.CharField(max_length=500)
+    created_at = models.DateTimeField(auto_now_add=True)
+    resolved = models.BooleanField(default=False)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    resolved_by = models.ForeignKey(UserProfile, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+
+    def __str__(self):
+        return f"Challenge by {self.challenger.display_id} on trial {self.trial_id}"
+
+
+class CaseAuditLog(models.Model):
+    trial = models.ForeignKey(JuryTrial, on_delete=models.CASCADE, related_name='audit_logs')
+    event_type = models.CharField(max_length=50)
+    payload = models.TextField()
+    event_hash = models.CharField(max_length=128, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+
+    def __str__(self):
+        return f"Audit {self.event_type} @ {self.created_at}"
+
+
+class CaseReviewTrigger(models.Model):
+    case = models.ForeignKey(JuryTrial, on_delete=models.CASCADE)
+    trigger_type = models.CharField(max_length=30)
+    threshold_value = models.FloatField()
+    triggered_at = models.DateTimeField(auto_now_add=True)
+    reviewed = models.BooleanField(default=False)
+
+    def __str__(self):
+        return f"ReviewTrigger {self.trigger_type} for case {self.case_id}"
+
+
+# -------------------- Helper functions: eligibility, conflict, secure blind assignment --------------------
+def is_conflict(user_profile: UserProfile, topic: Topic) -> bool:
+    """Basic conflict checks: author, motion participant, previous juror on same topic."""
+    if topic.author_id == user_profile.id:
+        return True
+    if MotionRecord.objects.filter(topic=topic, user=user_profile).exists():
+        return True
+    # if user previously voted in a trial for this topic
+    if JuryVote.objects.filter(trial__topic=topic, juror=user_profile).exists():
+        return True
+    return False
+
+
+def get_jury_threshold() -> float:
+    total_users = UserProfile.objects.count()
+    if total_users == 0:
+        return 60.0
+
+    top_30_index = max(0, int(total_users * 0.3) - 1)
+    try:
+        dynamic_threshold = UserProfile.objects.order_by('-reputation').values_list(
+            'reputation', flat=True
+        )[top_30_index]
+        return max(50.1, dynamic_threshold)
+    except IndexError:
+        return 60.0
+
+
+def get_eligible_jurors(
+    topic: Topic,
+    min_reputation: float | None = None,
+    max_daily_trials: int = 3,
+):
+    """Return a queryset/list of UserProfile that match basic eligibility rules.
+
+    Rules implemented:
+    - DEMO_VERIFIED
+    - reputation >= the shared dynamic threshold (or an explicit override)
+    - exclude topic author and direct conflict participants
+    - no significant negative reputation changes in last 30 days
+    - not exceeding today's max trials
+    """
+    from django.db.models import Q
+
+    if min_reputation is None:
+        min_reputation = get_jury_threshold()
+
+    cutoff = timezone.now() - timedelta(days=30)
+    candidates = UserProfile.objects.filter(
+        verification_status='DEMO_VERIFIED',
+        reputation__gte=min_reputation,
+    ).exclude(id=topic.author_id)
+
+    eligible = []
+    for u in candidates:
+        # exclude if conflict
+        if is_conflict(u, topic):
+            continue
+        # exclude if negative reputation events in last 30 days
+        if ReputationLog.objects.filter(user=u, created_at__gte=cutoff, amount__lt=0).exists():
+            continue
+        # exclude if exceeded today's trial participation
+        today_count = JuryVote.objects.filter(juror=u, created_at__date=timezone.now().date()).count()
+        if today_count >= max_daily_trials:
+            continue
+        eligible.append(u)
+
+    return eligible
+
+
+def select_random_jurors(
+    topic: Topic,
+    required_jurors: int = None,
+    min_reputation: float | None = None,
+):
+    """Securely select jurors from eligible pool using cryptographic randomness.
+
+    Returns: CaseAssignment instance and list of selected user ids (anonymized mapping should be applied elsewhere).
+    """
+    if required_jurors is None:
+        required_jurors = topic.jurytrial.required_jurors if hasattr(topic, 'jurytrial') else 7
+
+    eligible = get_eligible_jurors(topic, min_reputation=min_reputation)
+    pool_size = len(eligible)
+    if pool_size < required_jurors:
+        # record audit log and raise
+        payload = json.dumps({'reason': 'insufficient_pool', 'pool_size': pool_size, 'required': required_jurors})
+        h = hashlib.sha256(payload.encode()).hexdigest()
+        CaseAuditLog.objects.create(trial=topic.jurytrial, event_type='assignment_failed', payload=payload, event_hash=h)
+        return None, []
+
+    # Anti-collusion helpers
+    def co_vote_count(u1_id, u2_id, window_days=180):
+        cutoff = timezone.now() - timedelta(days=window_days)
+        return JuryVote.objects.filter(juror_id__in=[u1_id, u2_id], created_at__gte=cutoff).values('trial').annotate(c=Count('id')).filter(c__gte=2).count()
+
+    def has_collusion(candidate_id, selected_ids, threshold=3, window_days=180):
+        # returns True if candidate shows collusion with any already selected juror
+        for sid in selected_ids:
+            if co_vote_count(candidate_id, sid, window_days=window_days) >= threshold:
+                return True
+        return False
+
+    # use secrets for cryptographic randomness but avoid obvious colluders
+    rnd = secrets.SystemRandom()
+    pool_ids = [u.id for u in eligible]
+    attempts = 0
+    max_attempts = 20
+    selected = None
+    while attempts < max_attempts:
+        attempts += 1
+        cand = rnd.sample(pool_ids, k=required_jurors)
+        # check pairwise collusion
+        bad = False
+        for i in range(len(cand)):
+            if has_collusion(cand[i], [x for x in cand if x != cand[i]]):
+                bad = True
+                break
+        if not bad:
+            selected = cand
+            break
+
+    if selected is None:
+        # fallback to naive selection
+        selected = rnd.sample(pool_ids, k=required_jurors)
+
+    # create deterministic seed hash for auditability
+    seed = str(uuid.uuid4())
+    seed_hash = hashlib.sha256((seed + ''.join(map(str, sorted(selected)))).encode()).hexdigest()
+
+    assignment = CaseAssignment.objects.create(
+        assignment_id=hashlib.sha1((seed + str(timezone.now().timestamp())).encode()).hexdigest(),
+        trial=topic.jurytrial,
+        selected_ids_json=json.dumps(selected),
+        eligible_pool_size=pool_size,
+        hash_seed=seed_hash,
+        chosen_by='system',
+    )
+
+    # write audit log
+    audit_payload = json.dumps({'assignment_id': assignment.assignment_id, 'eligible_pool_size': pool_size, 'seed_hash': seed_hash, 'selected': selected})
+    audit_hash = hashlib.sha256(audit_payload.encode()).hexdigest()
+    CaseAuditLog.objects.create(trial=topic.jurytrial, event_type='assignment_created', payload=audit_payload, event_hash=audit_hash)
+
+    return assignment, selected

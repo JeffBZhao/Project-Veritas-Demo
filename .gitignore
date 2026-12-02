@@ -1,7 +1,9 @@
 --- Python 相關 ---
 
+__pycache__/
 pycache/
 *.py[cod]
+*.pyc
 *$py.class
 .Python
 env/
@@ -34,7 +36,7 @@ local_settings.py
 db.sqlite3
 db.sqlite3-journal
 staticfiles/
-media/
+/media/
 
 --- 敏感環境變數 ---
 
@@ -43,6 +45,7 @@ media/
 --- 操作系統/編輯器相關 ---
 
 .DS_Store
+.pytest_cache/
 .vscode/
 .idea/
 *.swp

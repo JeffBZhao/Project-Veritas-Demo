@@ -1,0 +1,985 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}{% if access_denied %}{% trans "無權訪問" %}{% else %}{{ analysis.original_title }} - {% trans "邏輯診斷報告" %}{% endif %} - Veritas{% endblock %}
+
+{% block extra_css %}
+    @import url("https://unpkg.com/vis-network/standalone/umd/vis-network.min.css");
+
+    .detail-back { margin-bottom: 1rem; display: inline-block; text-decoration: none; }
+
+    .evidence-room {
+        background: #fff;
+        border: 1px solid #e0e0e0;
+        border-radius: 8px;
+        padding: 1.25rem 1.5rem;
+        margin-bottom: 2rem;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    }
+    .evidence-room h2 {
+        margin: 0 0 0.5rem;
+        font-size: 1.35rem;
+        color: #2c3e50;
+    }
+    .evidence-meta {
+        font-size: 0.9em;
+        color: #666;
+        margin-bottom: 0.75rem;
+    }
+    .evidence-meta a { color: var(--primary, #00529B); }
+    .evidence-summary {
+        color: #444;
+        line-height: 1.6;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+    .evidence-toggle {
+        margin-top: 0.75rem;
+        background: none;
+        border: 1px solid #ccc;
+        border-radius: 6px;
+        padding: 0.45rem 0.9rem;
+        cursor: pointer;
+        font-size: 0.9em;
+        color: #333;
+    }
+    .evidence-toggle:hover { background: #f0f0f0; }
+    .evidence-full {
+        display: none;
+        margin-top: 1rem;
+        padding-top: 1rem;
+        border-top: 1px dashed #ddd;
+    }
+    .evidence-full.is-open { display: block; }
+    .evidence-full-text {
+        white-space: pre-wrap;
+        word-break: break-word;
+        line-height: 1.65;
+        color: #333;
+        max-height: 50vh;
+        overflow-y: auto;
+        padding: 0.75rem;
+        background: #fafafa;
+        border-radius: 6px;
+        border: 1px solid #eee;
+    }
+    .evidence-disclaimer {
+        margin-top: 1rem;
+        font-size: 0.75em;
+        color: #888;
+        line-height: 1.5;
+    }
+
+    .graph-section h3 { margin-bottom: 0.25rem; }
+    .graph-section .graph-desc {
+        color: #666;
+        font-size: 0.9em;
+        margin-bottom: 0.75rem;
+    }
+    .logic-flow-container {
+        width: max-content;
+        min-width: 100%;
+        height: 240px;
+        padding: 24px;
+        border: 1px solid #e0e0e0;
+        border-radius: 10px;
+        background: #fff;
+        position: relative;
+        box-sizing: content-box;
+        overflow: hidden;
+    }
+    .logic-flow-viewport {
+        width: 100%;
+        overflow-x: auto;
+        overflow-y: hidden;
+        border-radius: 10px;
+    }
+    .logic-arrows {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        pointer-events: none;
+        z-index: 1;
+    }
+    .logic-group {
+        position: absolute;
+        z-index: 2;
+        background: #fff;
+        border: 1px solid #dfe3e8;
+        border-radius: 16px;
+        box-sizing: border-box;
+        box-shadow: 0 2px 8px rgba(18, 32, 47, 0.04);
+    }
+    .logic-group.and {
+        border: 2px solid #7698e8;
+        background: linear-gradient(180deg, #f4f8ff 0%, #edf3ff 100%);
+    }
+    .logic-group.or {
+        border: 2px dashed #e59b62;
+        background: linear-gradient(180deg, #fffaf5 0%, #fff2e9 100%);
+    }
+    .logic-group.is-failed {
+        border-color: #dc3545;
+        background: linear-gradient(180deg, #fff5f5 0%, #fde8e8 100%);
+        box-shadow: 0 0 0 2px rgba(220, 53, 69, 0.12);
+    }
+    .logic-group-label {
+        position: absolute;
+        top: 12px;
+        left: 16px;
+        font-size: 0.72em;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        color: #475569;
+        text-transform: uppercase;
+    }
+    .logic-node-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.35rem;
+        position: absolute;
+        z-index: 2;
+        width: 300px;
+        box-sizing: border-box;
+    }
+    .logic-node {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: flex-start;
+        width: 100%;
+        min-height: 40px;
+        padding: 0.5rem 0.8rem;
+        border-radius: 10px;
+        border: 1px solid #d0d7de;
+        background: #f6f7f9;
+        color: #1f2937;
+        font-size: 0.92rem;
+        line-height: 1.4;
+        cursor: pointer;
+        transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+        box-shadow: inset 0 0 0 1px rgba(255,255,255,0.2);
+        text-align: center;
+        position: relative;
+        z-index: 2;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        box-sizing: border-box;
+        text-align: left;
+    }
+    .logic-node:hover {
+        border-color: #8aa8ff;
+        box-shadow: 0 4px 12px rgba(58, 95, 174, 0.08);
+    }
+    .logic-node.is-root {
+        background: #eef2ff;
+        border-color: #a5b4fc;
+    }
+    .logic-node.is-true { background: #eafaf1; border-color: #7dc7a0; }
+    .logic-node.is-false { background: #fdecec; border-color: #f4a3a3; }
+    .logic-node.is-unknown { background: #f5f7fb; border-color: #d3d8df; }
+    .logic-node.is-failed {
+        background: #fdecec;
+        border: 1px solid #dc3545;
+        border-left: 4px solid #dc3545;
+        color: #842029;
+    }
+    .logic-node-text { text-decoration: none; }
+    .logic-node-status {
+        display: inline-flex;
+        align-items: center;
+        align-self: flex-start;
+        max-width: 100%;
+        margin: 0 0 0.5rem;
+        padding: 0.16rem 0.5rem;
+        border: 1px solid #cbd5e1;
+        border-radius: 999px;
+        background: #eef2f6;
+        color: #475569;
+        font-size: 0.7rem;
+        font-weight: 600;
+        line-height: 1.35;
+        overflow-wrap: anywhere;
+    }
+    .logic-node.is-true .logic-node-status {
+        border-color: #a7dfbd;
+        background: #dcfce7;
+        color: #18794e;
+    }
+    .logic-node.is-failed .logic-node-status {
+        border-color: #f1aeb5;
+        background: #fff0f1;
+        color: #b42332;
+    }
+    .logic-node-action {
+        color: #2563a6;
+        font-size: 0.78rem;
+        font-weight: 600;
+        text-decoration: none;
+    }
+    .logic-node-action:hover { text-decoration: underline; }
+    .logic-arrow {
+        fill: none;
+        stroke: #8a98a6;
+        stroke-width: 2;
+        vector-effect: non-scaling-stroke;
+    }
+    .logic-arrow.is-failed {
+        stroke: #dc3545;
+        stroke-dasharray: 6 4;
+        stroke-width: 2.2;
+    }
+    .logic-arrow.is-supported { stroke: #29945f; }
+    .logic-node-item,
+    .logic-group,
+    .logic-arrow {
+        transition: opacity 0.18s ease, stroke-width 0.18s ease;
+    }
+    .logic-flow-container.is-focusing .logic-node-item.is-dimmed,
+    .logic-flow-container.is-focusing .logic-group.is-dimmed,
+    .logic-flow-container.is-focusing .logic-arrow.is-dimmed {
+        opacity: 0.18;
+    }
+    .logic-flow-container.is-focusing .logic-node-item.is-related,
+    .logic-flow-container.is-focusing .logic-group.is-related,
+    .logic-flow-container.is-focusing .logic-arrow.is-related {
+        opacity: 1;
+    }
+    .logic-flow-container.is-focusing .logic-arrow.is-related { stroke-width: 3.2; }
+    .graph-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem 1.5rem;
+        justify-content: center;
+        margin-top: 1rem;
+        font-size: 0.85em;
+        color: #555;
+    }
+    .legend-item { display: flex; align-items: center; gap: 0.4rem; }
+    .legend-swatch {
+        width: 14px;
+        height: 14px;
+        border-radius: 3px;
+        border: 2px solid;
+    }
+    .legend-true { background: #d4edda; border-color: #28a745; }
+    .legend-false { background: #f8d7da; border-color: #dc3545; }
+    .legend-unknown { background: #f8f9fa; border-color: #6c757d; }
+
+    .status-banner {
+        padding: 0.75rem 1rem;
+        border-radius: 6px;
+        margin-bottom: 1.5rem;
+        font-size: 0.95em;
+    }
+    .status-failed { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+    .status-pending { background: #fff3cd; color: #856404; border: 1px solid #ffeeba; }
+
+    .visibility-panel {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem 1rem;
+        padding: 0.85rem 1rem;
+        margin-bottom: 1.25rem;
+        background: #f8f9fa;
+        border: 1px solid #e9ecef;
+        border-radius: 8px;
+        font-size: 0.9em;
+    }
+    .visibility-badge {
+        display: inline-block;
+        padding: 0.2rem 0.55rem;
+        border-radius: 4px;
+        font-size: 0.85em;
+        font-weight: bold;
+    }
+    .visibility-badge.private { background: #e9ecef; color: #495057; }
+    .visibility-badge.public { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+    .visibility-hint { color: #666; margin: 0; flex: 1 1 200px; font-size: 0.85em; }
+    #make-public-btn { width: auto; margin: 0; font-size: 0.9em; }
+    #publish-msg { display: none; margin-top: 0.5rem; font-size: 0.9em; }
+    #publish-msg.is-visible { display: block; }
+
+    @media (max-width: 768px) {
+        .logic-flow-container { padding: 24px; }
+        .graph-legend { flex-direction: column; align-items: flex-start; }
+    }
+{% endblock %}
+
+{% block content %}
+    <a href="{% url 'logic_lab' %}" class="detail-back">← {% trans "返回邏輯診斷室" %}</a>
+
+    {% if access_denied %}
+        <div class="alert alert-error" style="margin-top: 1.5rem;">
+            <h3 style="margin-top: 0;">{% trans "無權查看此報告" %}</h3>
+            <p style="margin-bottom: 0;">
+                {% trans "此邏輯解剖報告為私有，僅提交者可瀏覽。若提交者已將報告設為公開，登錄後即可查看。" %}
+            </p>
+        </div>
+    {% else %}
+
+    {% if is_owner %}
+    <div class="visibility-panel" id="visibility-panel">
+        {% if analysis.is_public %}
+            <span class="visibility-badge public">{% trans "已公開" %}</span>
+            <p class="visibility-hint">{% trans "任何登錄用戶均可瀏覽此報告。公開後不可撤銷。" %}</p>
+        {% else %}
+            <span class="visibility-badge private">{% trans "僅自己可見" %}</span>
+            <p class="visibility-hint">{% trans "目前僅您可查看。公開後，其他登錄用戶也可瀏覽，且無法改回私有。" %}</p>
+            <button type="button" id="make-public-btn">{% trans "公開此報告" %}</button>
+        {% endif %}
+        <p id="publish-msg" class="alert alert-info" role="status"></p>
+    </div>
+    {% elif analysis.is_public %}
+    <div class="visibility-panel">
+        <span class="visibility-badge public">{% trans "公開報告" %}</span>
+    </div>
+    {% endif %}
+
+    {% if analysis.status == 'FAILED' %}
+        <div class="status-banner status-failed">
+            {% trans "本次邏輯解剖未能完成，請返回診斷室重新提交。" %}
+        </div>
+    {% elif analysis.status != 'COMPLETED' %}
+        <div class="status-banner status-pending">
+            {% blocktrans with status=analysis.get_status_display %}分析狀態：{{ status }}。若長時間未完成，請稍後刷新頁面。{% endblocktrans %}
+        </div>
+    {% endif %}
+
+    <section class="evidence-room" aria-label="{% trans '原始資料' %}">
+        <h2>{{ analysis.original_title }}</h2>
+        <div class="evidence-meta">
+            <time class="local-time" datetime="{{ analysis.created_at|date:'c' }}">{{ analysis.created_at|date:"Y-m-d H:i" }}</time>
+            {% if analysis.source_url %}
+                · <a href="{{ analysis.source_url }}" target="_blank" rel="noopener noreferrer">{% trans "查看原文連結" %}</a>
+            {% endif %}
+        </div>
+        <p class="evidence-summary" id="evidence-summary">{{ analysis.original_text|truncatechars:100 }}</p>
+
+        <button type="button" class="evidence-toggle" id="evidence-toggle" aria-expanded="false">
+            {% trans "📄 展開查看完整文本" %}
+        </button>
+
+        <div class="evidence-full" id="evidence-full">
+            <div class="evidence-full-text">{{ analysis.original_text }}</div>
+            <p class="evidence-disclaimer">
+                {% trans "此文本由用戶上傳，僅供邏輯分析使用，不代表平台立場。" %}
+            </p>
+        </div>
+    </section>
+
+    <section class="evidence-room" aria-label="{% trans '論證鏈條摘要' %}" style="margin-top: 1.5rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem;">
+            <h3 style="margin: 0;">🧭 {% trans "論證鏈條摘要" %}</h3>
+            <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+                {% if analysis.topic %}
+                    <a class="button outline" href="{% url 'topic_detail' analysis.topic.id %}" role="button">↗ {% trans "查看關聯議題" %}</a>
+                {% else %}
+                    <a class="button" href="{% url 'create_topic' %}?analysis_id={{ analysis.id }}" role="button">✍️ {% trans "由此建立議題" %}</a>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if reasoning_chains %}
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.9rem;">
+                {% for chain in reasoning_chains %}
+                    <div style="padding: 0.85rem 1rem; border: 1px solid #dfe7ef; border-radius: 10px; background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);">
+                        <div style="font-size: 0.78rem; font-weight: 700; color: #4f6f9d; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.45rem;">
+                            {{ chain.gate }} {% trans "連結" %}
+                        </div>
+                        <div style="font-size: 1rem; line-height: 1.7; color: #1d2a36;">
+                            {% for premise in chain.premises %}
+                                <span style="display: block; margin-bottom: 0.1rem;">• {{ premise }}</span>
+                            {% empty %}
+                                <span style="display: block;">• {% trans "以原文作為關鍵前提" %}</span>
+                            {% endfor %}
+                            <strong style="display: block; margin-top: 0.4rem;">= {{ chain.conclusion }}</strong>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p style="margin: 0; color: #666;">{% trans "此報告尚未生成可解讀的論證鏈條，請稍後再查看。" %}</p>
+        {% endif %}
+    </section>
+
+    {% if analysis.dag_json and analysis.status == 'COMPLETED' %}
+    <section class="graph-section">
+        <h3>🧠 {% trans "邏輯因果 DAG 圖譜" %}</h3>
+        <p class="graph-desc">{% trans "節點顏色由社區現有議題共識自動決定；點擊卡片可查看討論詳情或提出新議題。同一行代表同一層級；前提以單向箭頭指向其支持的結論。" %}</p>
+        <div class="logic-flow-viewport">
+            <div id="logic-dag-container" class="logic-flow-container" role="region" aria-label="{% trans '邏輯圖譜' %}"></div>
+        </div>
+        <div class="graph-legend">
+            <span class="legend-item"><span class="legend-swatch legend-true"></span> {% trans "已證實" %} (TRUE)</span>
+            <span class="legend-item"><span class="legend-swatch legend-false"></span> {% trans "已證偽 / 熔斷" %} (FALSE)</span>
+            <span class="legend-item"><span class="legend-swatch legend-unknown"></span> {% trans "待定" %} (UNKNOWN)</span>
+            <span class="legend-item" style="color:#888;">{% trans "AND：須同時成立；OR：任一成立即可" %}</span>
+        </div>
+    </section>
+
+    {{ analysis.dag_json|json_script:"dag-data" }}
+    {{ node_topic_states|json_script:"node-topic-states" }}
+    {{ logic_i18n|json_script:"logic-i18n" }}
+
+    <script src="https://cdn.jsdelivr.net/npm/elkjs@0.9.3/lib/elk.bundled.js"
+            onerror="console.error('Failed to load ELK.js; the logic graph cannot be laid out.')"></script>
+    <script>
+    (function () {
+        const toggleBtn = document.getElementById('evidence-toggle');
+        const fullPanel = document.getElementById('evidence-full');
+        const summaryEl = document.getElementById('evidence-summary');
+        const i18n = JSON.parse(document.getElementById('logic-i18n').textContent);
+
+        if (toggleBtn && fullPanel) {
+            toggleBtn.addEventListener('click', function () {
+                const open = fullPanel.classList.toggle('is-open');
+                toggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+                toggleBtn.textContent = open ? i18n.collapse_text : i18n.expand_text;
+                if (open) summaryEl.style.display = 'none';
+                else summaryEl.style.display = '';
+            });
+        }
+
+        const dagEl = document.getElementById('dag-data');
+        if (!dagEl) return;
+
+        let dag;
+        let topicStates;
+        try {
+            dag = JSON.parse(dagEl.textContent);
+            topicStates = JSON.parse(document.getElementById('node-topic-states').textContent);
+        } catch (e) {
+            return;
+        }
+
+        const rawNodes = Array.isArray(dag.nodes) ? dag.nodes.filter(function (node) {
+            return node && node.id != null;
+        }) : [];
+        if (!rawNodes.length) return;
+        topicStates = topicStates || {};
+        const container = document.getElementById('logic-dag-container');
+        const nodeById = new Map();
+        rawNodes.forEach(function (node) { nodeById.set(String(node.id), node); });
+
+        if (typeof window.ELK !== 'function') {
+            console.error('ELK.js is unavailable; the logic graph was not rendered.');
+            container.textContent = i18n.graph_load_failed;
+            return;
+        }
+
+        function getStatusClass(status) {
+            const key = (status || 'UNKNOWN').toUpperCase();
+            if (key === 'TRUE') return 'is-true';
+            if (key === 'FALSE') return 'is-false';
+            return 'is-unknown';
+        }
+
+        function getGroupDetails(node) {
+            const relation = String(node.relation_type || 'NONE').toUpperCase();
+            const parentId = node.parent_id == null ? '' : String(node.parent_id);
+            const groupId = node.group_id == null ? '' : String(node.group_id);
+            const key = relation === 'AND' || relation === 'OR'
+                ? parentId + '::' + relation + '::' + (groupId || 'default')
+                : 'single::' + String(node.id);
+            return {key: key, relation: relation, parentId: parentId};
+        }
+
+        const nodeElements = new Map();
+        const nodeItemElements = new Map();
+        const nodeStatusElements = new Map();
+        const groupRecords = new Map();
+        const supportGroupsByParent = new Map();
+        const graphNeighbors = new Map();
+        const edgeRecords = [];
+        const nodeSizes = new Map();
+        const elkNodeIds = new Set(nodeById.keys());
+        const visualGroupsByElkId = new Map();
+        const groupsByNodeId = new Map();
+
+        rawNodes.forEach(function (node) {
+            const details = getGroupDetails(node);
+            let group = groupRecords.get(details.key);
+            if (!group) {
+                group = {
+                    key: details.key,
+                    relation: details.relation,
+                    parentId: details.parentId,
+                    nodes: [],
+                    hasVisualGroup: false,
+                    elkId: '',
+                    element: null,
+                    edge: null
+                };
+                groupRecords.set(details.key, group);
+                if (group.parentId && nodeById.has(group.parentId)) {
+                    if (!supportGroupsByParent.has(group.parentId)) supportGroupsByParent.set(group.parentId, []);
+                    supportGroupsByParent.get(group.parentId).push(group);
+                }
+            }
+            group.nodes.push(node);
+            graphNeighbors.set(String(node.id), new Set());
+        });
+
+        groupRecords.forEach(function (group, index) {
+            group.hasVisualGroup = (group.relation === 'AND' || group.relation === 'OR') &&
+                group.nodes.length >= 2;
+            group.elkId = String(group.nodes[0].id);
+            if (group.hasVisualGroup) {
+                group.elkId = '__logic_group_' + index;
+                while (elkNodeIds.has(group.elkId)) group.elkId += '_';
+                elkNodeIds.add(group.elkId);
+                visualGroupsByElkId.set(group.elkId, group);
+            }
+            group.nodes.forEach(function (node) {
+                groupsByNodeId.set(String(node.id), group);
+            });
+            if (!nodeById.has(group.parentId)) return;
+            group.nodes.forEach(function (node) {
+                const nodeId = String(node.id);
+                graphNeighbors.get(group.parentId).add(nodeId);
+                graphNeighbors.get(nodeId).add(group.parentId);
+            });
+        });
+
+        function createNodeItem(node) {
+            const nodeId = String(node.id);
+            const item = document.createElement('div');
+            item.className = 'logic-node-item';
+            item.dataset.nodeId = nodeId;
+
+            const box = document.createElement('div');
+            box.className = 'logic-node ' + getStatusClass(node.node_status);
+            if (node.parent_id == null) box.classList.add('is-root');
+            box.dataset.nodeId = nodeId;
+            box.setAttribute('role', 'link');
+            box.setAttribute('tabindex', '0');
+
+            const status = document.createElement('span');
+            status.className = 'logic-node-status';
+            box.appendChild(status);
+            nodeStatusElements.set(nodeId, status);
+            const text = document.createElement('span');
+            text.className = 'logic-node-text';
+            text.textContent = node.node_text || '…';
+            box.appendChild(text);
+            item.appendChild(box);
+            nodeElements.set(nodeId, box);
+            nodeItemElements.set(nodeId, item);
+
+            const action = document.createElement('a');
+            action.className = 'logic-node-action';
+            const topicState = topicStates[nodeId] || {};
+            if (topicState.topic_url) {
+                action.href = topicState.topic_url;
+                action.textContent = i18n.discussion_details;
+            } else {
+                const createUrl = new URL('{% url "create_topic" %}', window.location.origin);
+                createUrl.searchParams.set('analysis_id', '{{ analysis.id }}');
+                createUrl.searchParams.set('node_id', nodeId);
+                createUrl.searchParams.set('title', node.node_text || '');
+                action.href = createUrl.toString();
+                action.textContent = i18n.create_topic;
+            }
+            box.setAttribute('aria-label', (node.node_text || i18n.argument) + i18n.separator + action.textContent);
+            box.addEventListener('click', function () { window.location.href = action.href; });
+            box.addEventListener('keydown', function (event) {
+                if (event.key !== 'Enter' && event.key !== ' ') return;
+                event.preventDefault();
+                window.location.href = action.href;
+            });
+            box.addEventListener('mouseenter', function () { focusArgumentChain(nodeId); });
+            box.addEventListener('mouseleave', clearArgumentChainFocus);
+            box.addEventListener('focus', function () { focusArgumentChain(nodeId); });
+            box.addEventListener('blur', clearArgumentChainFocus);
+            item.appendChild(action);
+            return item;
+        }
+
+        function nodeIsFailed(nodeId, activeNodes) {
+            const topicState = topicStates[nodeId] || {};
+            if (topicState.state === 'FALSE') return true;
+            if (topicState.state === 'TRUE') return false;
+            if (activeNodes.has(nodeId)) return false;
+            const supportGroups = supportGroupsByParent.get(nodeId) || [];
+            if (!supportGroups.length) return false;
+            activeNodes.add(nodeId);
+            const failed = supportGroups.every(function (group) {
+                return groupIsFailed(group, activeNodes);
+            });
+            activeNodes.delete(nodeId);
+            return failed;
+        }
+
+        function groupIsFailed(group, activeNodes) {
+            const failures = group.nodes.map(function (node) {
+                return nodeIsFailed(String(node.id), activeNodes);
+            });
+            if (group.relation === 'AND') return failures.some(Boolean);
+            if (group.relation === 'OR') return failures.every(Boolean);
+            return failures.every(Boolean);
+        }
+
+        function focusArgumentChain(nodeId) {
+            const relatedNodeIds = new Set([nodeId]);
+            const pending = [nodeId];
+            while (pending.length) {
+                const currentId = pending.pop();
+                (graphNeighbors.get(currentId) || new Set()).forEach(function (neighborId) {
+                    if (relatedNodeIds.has(neighborId)) return;
+                    relatedNodeIds.add(neighborId);
+                    pending.push(neighborId);
+                });
+            }
+
+            container.classList.add('is-focusing');
+            nodeItemElements.forEach(function (item, id) {
+                const related = relatedNodeIds.has(id);
+                item.classList.toggle('is-related', related);
+                item.classList.toggle('is-dimmed', !related);
+            });
+            groupRecords.forEach(function (group) {
+                if (!group.element || !group.hasVisualGroup) return;
+                const related = relatedNodeIds.has(group.parentId) ||
+                    group.nodes.some(function (node) { return relatedNodeIds.has(String(node.id)); });
+                group.element.classList.toggle('is-related', related);
+                group.element.classList.toggle('is-dimmed', !related);
+            });
+            edgeRecords.forEach(function (edge) {
+                const related = relatedNodeIds.has(edge.group.parentId) ||
+                    edge.group.nodes.some(function (node) { return relatedNodeIds.has(String(node.id)); });
+                edge.path.classList.toggle('is-related', related);
+                edge.path.classList.toggle('is-dimmed', !related);
+            });
+        }
+
+        function clearArgumentChainFocus() {
+            container.classList.remove('is-focusing');
+            container.querySelectorAll('.is-related, .is-dimmed').forEach(function (element) {
+                element.classList.remove('is-related', 'is-dimmed');
+            });
+        }
+
+        function updateFailureState() {
+            nodeElements.forEach(function (element, nodeId) {
+                const failed = nodeIsFailed(nodeId, new Set());
+                const topicState = topicStates[nodeId] || {};
+                element.classList.remove('is-failed', 'is-true', 'is-false', 'is-unknown');
+                const state = failed ? 'FALSE' : topicState.state;
+                element.classList.add(state === 'FALSE' ? 'is-failed' : getStatusClass(state));
+                const status = nodeStatusElements.get(nodeId);
+                status.textContent = failed
+                    ? (topicState.state === 'FALSE' ? topicState.label : i18n.upstream_failed)
+                    : (topicState.label || i18n.no_related_topic);
+                element.setAttribute('aria-label',
+                    (nodeById.get(nodeId).node_text || i18n.argument) + i18n.separator + status.textContent);
+            });
+
+            groupRecords.forEach(function (group) {
+                if (group.hasVisualGroup && group.element) {
+                    group.element.classList.toggle('is-failed', groupIsFailed(group, new Set()));
+                }
+            });
+            edgeRecords.forEach(function (edge) {
+                const failed = groupIsFailed(edge.group, new Set()) ||
+                    nodeIsFailed(edge.group.parentId, new Set());
+                const states = edge.group.nodes.map(function (node) {
+                    return (topicStates[String(node.id)] || {}).state;
+                });
+                const supported = edge.group.relation === 'AND'
+                    ? states.length > 0 && states.every(function (state) { return state === 'TRUE'; })
+                    : states.some(function (state) { return state === 'TRUE'; });
+                edge.path.classList.toggle('is-failed', failed);
+                edge.path.classList.toggle('is-supported', !failed && supported);
+                edge.path.setAttribute('marker-end', failed
+                    ? 'url(#logic-arrowhead-failed)'
+                    : (supported ? 'url(#logic-arrowhead-supported)' : 'url(#logic-arrowhead)'));
+            });
+        }
+
+        function createSvg() {
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.setAttribute('class', 'logic-arrows');
+            svg.setAttribute('aria-hidden', 'true');
+            [
+                {id: 'logic-arrowhead', color: '#8a98a6'},
+                {id: 'logic-arrowhead-failed', color: '#dc3545'},
+                {id: 'logic-arrowhead-supported', color: '#29945f'}
+            ].forEach(function (config) {
+                const marker = document.createElementNS('http://www.w3.org/2000/svg', 'marker');
+                marker.setAttribute('id', config.id);
+                marker.setAttribute('viewBox', '0 0 8 8');
+                marker.setAttribute('refX', '7');
+                marker.setAttribute('refY', '4');
+                marker.setAttribute('markerWidth', '8');
+                marker.setAttribute('markerHeight', '8');
+                marker.setAttribute('orient', 'auto');
+                const arrowhead = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                arrowhead.setAttribute('d', 'M 0 0 L 8 4 L 0 8 z');
+                arrowhead.setAttribute('fill', config.color);
+                marker.appendChild(arrowhead);
+                svg.appendChild(marker);
+            });
+            return svg;
+        }
+
+        function roundedPath(points) {
+            if (points.length < 2) return '';
+            let path = 'M ' + points[0].x + ' ' + points[0].y;
+            for (let index = 1; index < points.length - 1; index += 1) {
+                const previous = points[index - 1];
+                const current = points[index];
+                const next = points[index + 1];
+                const beforeDistance = Math.hypot(current.x - previous.x, current.y - previous.y);
+                const afterDistance = Math.hypot(next.x - current.x, next.y - current.y);
+                const radius = Math.min(8, beforeDistance / 2, afterDistance / 2);
+                if (!radius) {
+                    path += ' L ' + current.x + ' ' + current.y;
+                    continue;
+                }
+                const before = {
+                    x: current.x + (previous.x - current.x) * radius / beforeDistance,
+                    y: current.y + (previous.y - current.y) * radius / beforeDistance
+                };
+                const after = {
+                    x: current.x + (next.x - current.x) * radius / afterDistance,
+                    y: current.y + (next.y - current.y) * radius / afterDistance
+                };
+                path += ' L ' + before.x + ' ' + before.y +
+                    ' Q ' + current.x + ' ' + current.y + ' ' + after.x + ' ' + after.y;
+            }
+            const last = points[points.length - 1];
+            path += ' L ' + last.x + ' ' + last.y;
+            return path;
+        }
+
+        function renderNodeTree(nodes, parentElement, offsetX, offsetY, padding) {
+            (nodes || []).forEach(function (elkNode) {
+                const group = visualGroupsByElkId.get(elkNode.id);
+                const left = (elkNode.x || 0) + offsetX;
+                const top = (elkNode.y || 0) + offsetY;
+                if (group) {
+                    const groupBox = document.createElement('div');
+                    groupBox.className = 'logic-group ' + (group.relation === 'AND' ? 'and' : 'or');
+                    groupBox.dataset.groupKey = group.key;
+                    groupBox.style.left = (left + padding) + 'px';
+                    groupBox.style.top = (top + padding) + 'px';
+                    groupBox.style.width = elkNode.width + 'px';
+                    groupBox.style.height = elkNode.height + 'px';
+                    const label = document.createElement('div');
+                    label.className = 'logic-group-label';
+                    label.textContent = group.relation === 'AND'
+                        ? i18n.and_group
+                        : i18n.or_group;
+                    groupBox.appendChild(label);
+                    parentElement.appendChild(groupBox);
+                    group.element = groupBox;
+                    renderNodeTree(elkNode.children, groupBox, 0, 0, 0);
+                    return;
+                }
+
+                const item = nodeItemElements.get(String(elkNode.id));
+                if (!item) return;
+                item.style.position = 'absolute';
+                item.style.left = (elkNode.x || 0) + offsetX + (parentElement === container ? padding : 0) + 'px';
+                item.style.top = (elkNode.y || 0) + offsetY + (parentElement === container ? padding : 0) + 'px';
+                item.style.width = elkNode.width + 'px';
+                item.style.height = elkNode.height + 'px';
+                parentElement.appendChild(item);
+                const nodeGroup = groupsByNodeId.get(String(elkNode.id));
+                if (nodeGroup && !nodeGroup.hasVisualGroup) nodeGroup.element = item;
+            });
+        }
+
+        async function renderLogicGraph() {
+            await (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve());
+            const measureStage = document.createElement('div');
+            measureStage.setAttribute('aria-hidden', 'true');
+            measureStage.style.cssText = 'position:absolute;left:-100000px;top:0;width:300px;visibility:hidden;pointer-events:none;';
+            document.body.appendChild(measureStage);
+
+            rawNodes.forEach(function (node) {
+                const item = createNodeItem(node);
+                item.style.position = 'relative';
+                item.style.left = 'auto';
+                item.style.top = 'auto';
+                item.style.width = '300px';
+                item.style.height = 'auto';
+                measureStage.appendChild(item);
+                nodeSizes.set(String(node.id), {width: item.offsetWidth, height: item.offsetHeight});
+            });
+            measureStage.remove();
+
+            const elkChildren = [];
+            groupRecords.forEach(function (group) {
+                if (group.hasVisualGroup) {
+                    elkChildren.push({
+                        id: group.elkId,
+                        children: group.nodes.map(function (node) {
+                            const size = nodeSizes.get(String(node.id));
+                            return {id: String(node.id), width: size.width, height: size.height};
+                        }),
+                        layoutOptions: {
+                            'elk.padding': '[top=46,left=16,bottom=16,right=16]'
+                        }
+                    });
+                } else {
+                    const node = group.nodes[0];
+                    const size = nodeSizes.get(String(node.id));
+                    elkChildren.push({id: String(node.id), width: size.width, height: size.height});
+                }
+            });
+
+            let edgeIndex = 0;
+            const elkEdges = [];
+            groupRecords.forEach(function (group) {
+                if (!group.parentId || !nodeById.has(group.parentId)) return;
+                group.edgeId = 'logic-edge-' + edgeIndex++;
+                elkEdges.push({
+                    id: group.edgeId,
+                    sources: [group.elkId],
+                    targets: [group.parentId]
+                });
+            });
+            const elkGraph = {
+                id: 'logic-graph',
+                layoutOptions: {
+                    'elk.algorithm': 'layered',
+                    'elk.direction': 'UP',
+                    'elk.edgeRouting': 'ORTHOGONAL',
+                    'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
+                    'elk.layered.crossingMinimization.strategy': 'LAYER_SWEEP',
+                    'elk.spacing.nodeNode': '28',
+                    'elk.layered.spacing.nodeNodeBetweenLayers': '56',
+                    'elk.layered.spacing.edgeNodeBetweenLayers': '20',
+                    'elk.layered.spacing.edgeEdgeBetweenLayers': '14'
+                },
+                children: elkChildren,
+                edges: elkEdges
+            };
+
+            try {
+                const elk = new window.ELK();
+                const layoutedGraph = await elk.layout(elkGraph);
+                const padding = 24;
+                const svgWidth = layoutedGraph.width + 2 * padding;
+                const svgHeight = layoutedGraph.height + 2 * padding;
+                container.innerHTML = '';
+                container.style.width = layoutedGraph.width + 'px';
+                container.style.height = layoutedGraph.height + 'px';
+                const svg = createSvg();
+                svg.style.width = svgWidth + 'px';
+                svg.style.height = svgHeight + 'px';
+                container.appendChild(svg);
+                renderNodeTree(layoutedGraph.children, container, 0, 0, padding);
+
+                const groupByEdgeId = new Map();
+                groupRecords.forEach(function (group) {
+                    if (group.edgeId) groupByEdgeId.set(group.edgeId, group);
+                });
+                function drawEdges(owner, offsetX, offsetY) {
+                    (owner.edges || []).forEach(function (edge) {
+                        const group = groupByEdgeId.get(edge.id);
+                        if (!group) return;
+                        (edge.sections || []).forEach(function (section) {
+                            const points = [section.startPoint].concat(section.bendPoints || [])
+                                .concat([section.endPoint]).filter(Boolean)
+                                .map(function (point) {
+                                    return {x: point.x + offsetX + padding, y: point.y + offsetY + padding};
+                                });
+                            if (points.length < 2) return;
+                            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                            path.setAttribute('class', 'logic-arrow');
+                            path.setAttribute('d', roundedPath(points));
+                            path.setAttribute('marker-end', 'url(#logic-arrowhead)');
+                            svg.appendChild(path);
+                            edgeRecords.push({group: group, path: path});
+                        });
+                    });
+                    (owner.children || []).forEach(function (child) {
+                        drawEdges(child, offsetX + (child.x || 0), offsetY + (child.y || 0));
+                    });
+                }
+                svg.setAttribute('viewBox', '0 0 ' + svgWidth + ' ' + svgHeight);
+                svg.setAttribute('width', svgWidth);
+                svg.setAttribute('height', svgHeight);
+                drawEdges(layoutedGraph, 0, 0);
+                updateFailureState();
+            } catch (error) {
+                console.error('ELK.js failed to lay out the logic graph.', error);
+                container.innerHTML = '';
+                container.style.height = 'auto';
+                container.textContent = i18n.graph_layout_failed;
+            }
+        }
+
+        renderLogicGraph().catch(function (error) {
+            console.error('Failed to prepare the logic graph layout.', error);
+            container.innerHTML = '';
+            container.style.height = 'auto';
+            container.textContent = i18n.graph_layout_failed;
+        });
+    })();
+    </script>
+    {% elif analysis.status == 'COMPLETED' %}
+        <p style="color:#888;">{% trans "暫無可視化圖譜數據。" %}</p>
+    {% endif %}
+
+    {% if is_owner and not analysis.is_public %}
+    <script>
+    (function () {
+        const btn = document.getElementById('make-public-btn');
+        const msgEl = document.getElementById('publish-msg');
+        const publishUrl = '{% url "logic_lab_make_public" analysis_id=analysis.id %}';
+
+        function getCookie(name) {
+            const value = '; ' + document.cookie;
+            const parts = value.split('; ' + name + '=');
+            if (parts.length === 2) return parts.pop().split(';').shift();
+            return '';
+        }
+
+        if (btn) {
+            btn.addEventListener('click', async function () {
+                const confirmed = window.confirm(
+                    JSON.parse(document.getElementById('logic-i18n').textContent).confirm_publish
+                );
+                if (!confirmed) return;
+
+                btn.disabled = true;
+                btn.textContent = '{% trans "正在公開…" %}';
+
+                try {
+                    const response = await fetch(publishUrl, {
+                        method: 'POST',
+                        headers: { 'X-CSRFToken': getCookie('csrftoken') },
+                        credentials: 'same-origin',
+                    });
+                    const data = await response.json().catch(function () { return {}; });
+
+                    if (!response.ok) {
+                        msgEl.textContent = data.error || '{% trans "公開失敗，請稍後再試。" %}';
+                        msgEl.className = 'alert alert-error is-visible';
+                        btn.disabled = false;
+                        btn.textContent = '{% trans "公開此報告" %}';
+                        return;
+                    }
+
+                    window.location.reload();
+                } catch (err) {
+                    msgEl.textContent = '{% trans "網路錯誤，請稍後再試。" %}';
+                    msgEl.className = 'alert alert-error is-visible';
+                    btn.disabled = false;
+                    btn.textContent = '{% trans "公開此報告" %}';
+                }
+            });
+        }
+    })();
+    </script>
+    {% endif %}
+    {% endif %}
+{% endblock %}

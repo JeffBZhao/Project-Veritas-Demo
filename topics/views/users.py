@@ -4,6 +4,7 @@ from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth import login
 from django.contrib import messages
 from django.utils import timezone
+from django.utils.translation import gettext as _
 from datetime import timedelta
 from topics.models import UserProfile
 
@@ -12,10 +13,11 @@ from topics.forms import ProfileSettingsForm
 
 # === 全局輔助函數 ===
 def get_and_refresh_profile(user):
-    try:
-        profile = UserProfile.objects.get(user=user)
-    except UserProfile.DoesNotExist:
-        profile = UserProfile.objects.create(user=user, display_id=user.username)
+    profile, created = UserProfile.objects.get_or_create(user=user, defaults={'display_id': user.username})
+    if not profile.display_id:
+        profile.display_id = user.username
+    if not profile.verification_status:
+        profile.verification_status = 'UNVERIFIED'
     profile.refresh_ap_if_needed()
     return profile
 
@@ -91,25 +93,53 @@ def profile_settings(request):
             new_name = form.cleaned_data['display_id']
             if new_name != old_name:
                 if not can_change_name:
-                    messages.error(request, f"🚫 修改失敗：您在 {days_left} 天後才能再次修改暱稱。")
+                    messages.error(
+                        request,
+                        _("🚫 修改失敗：您在 %(days)s 天後才能再次修改暱稱。") % {'days': days_left},
+                    )
                     return redirect('profile_settings')
                 
                 NameHistory.objects.create(user=profile_obj, old_name=old_name)
                 profile_obj.last_name_change = timezone.now()
                 profile_obj.save() 
                 form.save()
-                messages.success(request, "⚙️ 暱稱修改成功！之前的名字已歸入曾用名檔案。")
+                messages.success(request, _("⚙️ 暱稱修改成功！之前的名字已歸入曾用名檔案。"))
                 return redirect('profile')
             else:
                 form.save()
-                messages.success(request, "⚙️ 設置已保存。")
+                messages.success(request, _("⚙️ 設置已保存。"))
                 return redirect('profile')
     else:
         form = ProfileSettingsForm(instance=profile_obj)
         
     context = get_base_context(request)
-    context.update({'form': form, 'can_change_name': can_change_name, 'days_left': days_left})
+    context.update({'form': form, 'can_change_name': can_change_name, 'days_left': days_left, 'profile': profile_obj})
     return render(request, 'topics/settings.html', context)
+
+@login_required
+def verify_demo_account(request):
+    profile = UserProfile.objects.filter(user=request.user).first()
+    if profile and profile.is_demo_verified:
+        messages.info(request, _("您的帳戶已完成 Demo 認證。"))
+        return redirect('profile_settings')
+
+    profile = get_and_refresh_profile(request.user)
+    if request.method != 'POST':
+        return redirect('profile_settings')
+
+    agreed = request.POST.get('agree_demo_terms') == 'on'
+    if not agreed:
+        messages.error(request, _("⚠️ 請先勾選同意 Demo 認證聲明。"))
+        return redirect('profile_settings')
+
+    profile.verification_status = 'DEMO_VERIFIED'
+    profile.agreed_demo_terms = True
+    profile.verification_accepted_at = timezone.now()
+    profile.reputation = max(profile.reputation, 50.0)
+    profile.daily_ap = max(profile.daily_ap, 10)
+    profile.save()
+    messages.success(request, _("✅ Demo 認證已生效，您的帳戶已轉為已驗證狀態。"))
+    return redirect('profile_settings')
 
 def public_profile(request, profile_id):
     target_profile = get_object_or_404(UserProfile, pk=profile_id)
@@ -126,20 +156,3 @@ def public_profile(request, profile_id):
         'stats': {'total_topics': total_topics, 'disproven_topics': disproven_topics}
     })
     return render(request, 'topics/public_profile.html', context)
-
-def get_and_refresh_profile(user):
-    profile, created = UserProfile.objects.get_or_create(user=user)
-    today = timezone.now().date()
-    
-    # ✅ 檢查是否為新的一天
-    if profile.last_active_date != today:
-        # 根據信譽分設定 AP 基數
-        profile.daily_ap = 50 if profile.reputation >= 50 else 30
-        
-        # ✅ 重置今日 AI 診斷次數
-        profile.daily_ai_count = 0 
-        
-        profile.last_active_date = today
-        profile.save()
-        
-    return profile
