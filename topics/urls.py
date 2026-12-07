@@ -20,6 +20,8 @@ urlpatterns = [
     # 眾議庭 (Courtroom)
     path('court/', court.court_index, name='courtroom'),
     path('court/topic/<int:topic_id>/motion/<str:motion_type>/', court.submit_motion, name='submit_motion'),
+    path('court/relation/<int:relation_id>/motion/off_topic/', court.submit_relation_motion, name='relation_motion'),
+    path('court/relation/<int:relation_id>/appeal/', court.appeal_relation, name='appeal_relation'),
     path('court/assign/', court.court_assign, name='court_assign'),
     path('court/review/<int:trial_id>/<str:review_type>/', court.review_trial, name='review_trial'),
     path('court/vote/<int:trial_id>/', court.jury_vote, name='jury_vote'),
@@ -31,6 +33,7 @@ urlpatterns = [
     path('settings/', users.profile_settings, name='profile_settings'),
     path('settings/demo-verify/', users.verify_demo_account, name='demo_verify'),
     path('settings/legacy/', users.profile_settings, name='settings'),
+    path('auth/openrouter/callback/', users.openrouter_callback, name='openrouter_callback'),
 
     # 論證樹 / 邏輯解剖
     path('logic-lab/', analysis.logic_lab, name='logic_lab'),

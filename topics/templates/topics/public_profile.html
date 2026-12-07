@@ -19,13 +19,19 @@
     
     /* ✅ 新增曾用名標籤樣式 */
     .name-history { margin-bottom: 20px; font-size: 0.85em; color: #7f8c8d; background: #fffdf5; padding: 8px 15px; border-radius: 4px; display: inline-block; border: 1px dashed #e67e22; }
+    .region-tag { display:inline-block;padding:5px 10px;border-radius:999px;margin:3px;font-size:0.8em;border:1px solid #d1d5db;background:#f3f4f6;color:#4b5563;font-weight:bold; }
+    .region-tag-amber { background:#fffbeb;border-color:#fcd34d;color:#92400e; }
+    .analysis-card { padding: 12px 15px; border-bottom: 1px solid #eee; }
+    .analysis-card:last-child { border-bottom: none; }
 {% endblock %}
 
 {% block content %}
     <a href="javascript:history.back()" style="display: inline-block; margin-bottom: 20px; text-decoration: none;">← {% trans "返回" %}</a>
 
     <div class="profile-header">
-        <h2 style="margin-bottom: 5px;">{{ target.display_id }}</h2>
+        <h2 style="margin-bottom: 5px;">{{ target.display_id }}
+            {% if target.is_pioneer %}<span style="font-size:0.55em;padding:4px 8px;border-radius:999px;background:#fff7d6;color:#805b00;border:1px solid #f0c75e;">🏅 {% trans "拓荒者" %}</span>{% endif %}
+        </h2>
         {% if target.verification_status == 'UNVERIFIED' %}
             <div style="display: inline-block; margin-bottom: 12px; font-size: 0.8em; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 999px; padding: 5px 10px; font-weight: bold;">⚠️ {% trans "未認證用戶" %}</div>
         {% elif target.verification_status == 'DEMO_VERIFIED' %}
@@ -33,6 +39,19 @@
         {% endif %}
         <!-- ✅ 加入了「註冊於」的顯示 -->
         <p style="color: #666; font-size: 0.9em; margin-bottom: 20px;">Veritas {% trans "公民檔案" %} | {% trans "註冊於:" %} {{ target.user.date_joined|date:"Y-m-d" }}</p>
+        <div style="margin-bottom:15px;">
+            <small style="color:#666;">{% trans "近 180 天發帖歸屬地" %}:</small>
+            {% if recent_post_regions.unknown %}
+                <span class="region-tag">{% trans "未知" %} / Unknown</span>
+            {% else %}
+                {% for code in recent_post_regions.codes %}
+                    <span class="region-tag">{{ code }}</span>
+                {% endfor %}
+                {% if recent_post_regions.multiple %}
+                    <span class="region-tag region-tag-amber">{% trans "多地區" %} / Multiple Regions</span>
+                {% endif %}
+            {% endif %}
+        </div>
         
         <!-- ✅ 在這里優雅地插入曾用名 -->
         {% if name_history %}
@@ -61,6 +80,26 @@
         </div>
     </div>
 
+    <section style="margin-bottom: 2rem;">
+        <h3>🧠 {% trans "公開邏輯解剖記錄" %}</h3>
+        <article>
+            {% for analysis in public_analyses %}
+                <div class="analysis-card">
+                    <div style="display: flex; justify-content: space-between; gap: 1rem; align-items: center;">
+                        <strong>{{ analysis.original_title }}</strong>
+                        <span>{% trans "已公開" %}</span>
+                    </div>
+                    <div style="margin-top: 5px; font-size: 0.85em; color: #666;">
+                        <time class="local-time" datetime="{{ analysis.created_at|date:'c' }}">{{ analysis.created_at|date:"Y-m-d H:i" }} UTC</time>
+                    </div>
+                    <a href="{% url 'logic_lab_detail' analysis_id=analysis.id %}">{% trans "查看報告" %}</a>
+                </div>
+            {% empty %}
+                <p style="text-align: center; color: #999;">{% trans "此用戶尚無公開的邏輯解剖報告。" %}</p>
+            {% endfor %}
+        </article>
+    </section>
+
     <h3>📜 {% trans "公開處罰記錄" %} (Penalty Ledger)</h3>
     <p style="color: #666; font-size: 0.9em;">
         {% blocktrans %}基於隱私保護原則，此處僅展示因擾亂社區秩序、惡意舉報或發表違規內容而產生的<strong>信用扣分記錄</strong>。點讚與加分記錄不予公開。{% endblocktrans %}
@@ -86,6 +125,12 @@
                             {% trans "發布的議題觸發大量爭議動議，被強制熔斷" %}
                         {% elif log.reason == "⚖️ 法庭終審裁定違規，申訴駁回 (實際 -10 扣分已在觸發熔斷時執行)" %}
                             {% trans "⚖️ 法庭終審裁定違規，申訴駁回 (實際 -10 扣分已在觸發熔斷時執行)" %}
+                        {% elif log.reason == "與主題無關連線凍結後待陪審團覆核" %}
+                            {% trans "與主題無關連線凍結後待陪審團覆核" %}
+                        {% elif log.reason == "成功舉報與主題無關的論點連線" %}
+                            {% trans "成功舉報與主題無關的論點連線" %}
+                        {% elif log.reason == "惡意提請與主題無關動議，干擾社區秩序" %}
+                            {% trans "惡意提請與主題無關動議，干擾社區秩序" %}
                         {% else %}
                             {{ log.reason }}
                         {% endif %}

@@ -84,6 +84,12 @@
         border-radius: 999px;
         padding: 0.25rem 0.6rem;
     }
+    .model-label {
+        display: inline-block;
+        margin-top: 0.35rem;
+        color: #788493;
+        font-size: 0.75rem;
+    }
     .muted-empty {
         padding: 1.5rem;
         text-align: center;
@@ -111,6 +117,55 @@
             <a href="{% url 'logic_lab_form' %}" class="button" role="button">{% trans "開始長文解剖" %}</a>
         </div>
     </section>
+    {% include 'topics/includes/_openrouter_controls.html' %}
+
+    {% if user.is_authenticated %}
+    <section>
+        <h3 style="margin-bottom: 1rem;">{% trans "我的解剖記錄" %}</h3>
+        {% if my_analyses %}
+            <div class="analysis-grid">
+                {% for analysis in my_analyses %}
+                    <article class="analysis-card">
+                        <div>
+                            <div class="meta">
+                                <time class="local-time" datetime="{{ analysis.created_at|date:'c' }}">{{ analysis.created_at|date:"Y-m-d H:i" }} UTC</time>
+                                ·
+                                {% if analysis.is_analysis_failed %}{% trans "解剖失敗" %}
+                                {% elif analysis.is_public %}{% trans "已公開" %}
+                                {% else %}{% trans "僅自己可見" %}{% endif %}
+                            </div>
+                            <h3>{{ analysis.original_title }}</h3>
+                            {% if analysis.model_used %}
+                                <span class="model-label">{% blocktrans with model=analysis.model_used %}生成模型：{{ model }}{% endblocktrans %}</span>
+                            {% endif %}
+                            {% if not analysis.is_analysis_successful %}
+                                <p class="meta">
+                                    {% if analysis.is_analysis_failed %}
+                                        {% trans "解剖失敗，無法公開此報告。" %}
+                                    {% else %}
+                                        {% trans "分析完成前無法公開此報告。" %}
+                                    {% endif %}
+                                </p>
+                            {% endif %}
+                        </div>
+                        <div class="card-footer">
+                            <a href="{% url 'logic_lab_detail' analysis_id=analysis.id %}">{% trans "查看報告" %}</a>
+                            {% if analysis.is_analysis_successful and not analysis.is_public %}
+                                <form method="post" action="{% url 'logic_lab_make_public' analysis_id=analysis.id %}" style="margin: 0;">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="next" value="{% url 'logic_lab' %}">
+                                    <button type="submit" class="outline" style="width: auto; margin: 0;">{% trans "公開此報告" %}</button>
+                                </form>
+                            {% endif %}
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="muted-empty">{% trans "您尚無解剖記錄。" %}</div>
+        {% endif %}
+    </section>
+    {% endif %}
 
     <section>
         <h3 style="margin-bottom: 1rem;">{% trans "公開解剖長文社區" %}</h3>
@@ -122,6 +177,9 @@
                         <div>
                             <div class="meta">{{ analysis.created_at|date:"Y-m-d" }} · {{ analysis.conclusion_status }}</div>
                             <h3>{{ analysis.original_title }}</h3>
+                            {% if analysis.model_used %}
+                                <span class="model-label">{% blocktrans with model=analysis.model_used %}生成模型：{{ model }}{% endblocktrans %}</span>
+                            {% endif %}
                         </div>
                         <p class="summary">{{ analysis.root_summary|default:analysis.original_text|truncatechars:160 }}</p>
                         <div class="card-footer">

@@ -51,7 +51,7 @@
                             {% endif %}
                             
                             <br>
-                            <small style="color: #777;">by <a href="{% url 'public_profile' topic.author.id %}" style="color: inherit; text-decoration: none;">{{ topic.author.display_id }}</a> • <time class="local-time" datetime="{{ topic.created_at|date:'c' }}">{{ topic.created_at|date:"Y-m-d H:i" }} (UTC)</time></small>
+                            <small style="color: #777;">by <a href="{% url 'public_profile' topic.author.id %}" style="color: inherit; text-decoration: none;">{{ topic.author.display_id }}</a>{% if topic.author.is_pioneer %}<span style="color:#805b00;font-weight:bold;margin-left:6px;">🏅 {% trans "拓荒者" %}</span>{% endif %} • <time class="local-time" datetime="{{ topic.created_at|date:'c' }}">{{ topic.created_at|date:"Y-m-d H:i" }} (UTC)</time></small>
                             
                             <!-- 顯示議題標籤 -->
                             <div style="margin-top: 5px;">

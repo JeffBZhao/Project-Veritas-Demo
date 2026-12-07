@@ -26,6 +26,13 @@
         color: #6c757d;
         margin-top: 0.25rem;
     }
+    .model-picker {
+        margin-top: 1rem;
+        padding: 0.85rem;
+        border: 1px solid #e1e7ed;
+        border-radius: 6px;
+        background: #fff;
+    }
     #lab-error {
         display: none;
         margin-top: 1rem;
@@ -43,6 +50,7 @@
             {% trans "剩餘可用次數：" %}<strong>{{ remaining_quota }} / {{ ai_limit_per_day }}</strong>
         </span>
     </div>
+    {% include 'topics/includes/_openrouter_controls.html' %}
 
     <article>
         <header class="lab-header">
@@ -70,6 +78,16 @@
                     <input type="url" id="lab-source-url" name="source_url" placeholder="https://...">
                 </label>
 
+                <div id="openrouter-model-control" class="model-picker" hidden>
+                    <label for="openrouter-model">
+                        <strong>{% trans "OpenRouter 模型" %}</strong>
+                        <input type="text" id="openrouter-model" list="openrouter-model-list"
+                               maxlength="120" autocomplete="off" placeholder="provider/model-id">
+                    </label>
+                    <datalist id="openrouter-model-list"></datalist>
+                    <span class="lab-hint">{% trans "搜尋或輸入模型 ID。連接 OpenRouter 後會載入可用模型清單。" %}</span>
+                </div>
+
                 <div id="lab-error" class="alert alert-error" role="alert"></div>
 
                 <div style="text-align: right; margin-top: 1.5rem;">
@@ -90,6 +108,75 @@
         const i18n = JSON.parse(document.getElementById('logic-lab-i18n').textContent);
         const defaultBtnText = submitBtn.textContent.trim();
         const apiUrl = '{% url "logic_lab_api" %}';
+        const modelControl = document.getElementById('openrouter-model-control');
+        const modelInput = document.getElementById('openrouter-model');
+        const modelList = document.getElementById('openrouter-model-list');
+        const defaultModel = 'openai/gpt-4o';
+        const fallbackModels = [
+            'openai/gpt-4o',
+            'openai/gpt-4o-mini',
+            'anthropic/claude-3.7-sonnet',
+            'google/gemini-2.0-flash-001',
+            'deepseek/deepseek-chat',
+        ];
+        let modelCatalogLoaded = false;
+
+        function renderModelOptions(modelIds) {
+            modelList.replaceChildren();
+            modelIds.forEach(function (modelId) {
+                const option = document.createElement('option');
+                option.value = modelId;
+                modelList.appendChild(option);
+            });
+        }
+
+        function loadModelCatalog() {
+            if (modelCatalogLoaded) return;
+            modelCatalogLoaded = true;
+            renderModelOptions(fallbackModels);
+            fetch('https://openrouter.ai/api/v1/models')
+                .then(function (response) {
+                    if (!response.ok) throw new Error('Model catalog request failed');
+                    return response.json();
+                })
+                .then(function (payload) {
+                    if (!payload || !Array.isArray(payload.data)) throw new Error('Invalid model catalog');
+                    const available = payload.data
+                        .map(function (item) { return item && item.id; })
+                        .filter(function (id) { return typeof id === 'string' && id.includes('/') && id.length <= 120; });
+                    const availableSet = new Set(available);
+                    const preferred = fallbackModels.filter(function (id) { return availableSet.has(id); });
+                    const preferredSet = new Set(preferred);
+                    const remaining = Array.from(new Set(available))
+                        .filter(function (id) { return !preferredSet.has(id); })
+                        .sort();
+                    renderModelOptions(preferred.concat(remaining));
+                })
+                .catch(function () {
+                    renderModelOptions(fallbackModels);
+                });
+        }
+
+        function updateModelControl() {
+            const connected = Boolean(window.sessionStorage.getItem('openrouter_api_key'));
+            modelControl.hidden = !connected;
+            if (!connected) return;
+
+            const savedModel = window.sessionStorage.getItem('openrouter_model');
+            modelInput.value = savedModel || defaultModel;
+            if (!savedModel) window.sessionStorage.setItem('openrouter_model', defaultModel);
+            loadModelCatalog();
+        }
+
+        function saveSelectedModel() {
+            const model = modelInput.value.trim();
+            if (model) window.sessionStorage.setItem('openrouter_model', model);
+            else window.sessionStorage.removeItem('openrouter_model');
+        }
+
+        modelInput.addEventListener('input', saveSelectedModel);
+        window.addEventListener('openrouter-connection-change', updateModelControl);
+        updateModelControl();
 
         function getCookie(name) {
             const value = '; ' + document.cookie;
@@ -137,6 +224,12 @@
                     headers: {
                         'Content-Type': 'application/json',
                         'X-CSRFToken': getCookie('csrftoken'),
+                        ...(window.sessionStorage.getItem('openrouter_api_key')
+                            ? { 'X-User-OpenRouter-Key': window.sessionStorage.getItem('openrouter_api_key') }
+                            : {}),
+                        ...(window.sessionStorage.getItem('openrouter_api_key')
+                            ? { 'X-User-OpenRouter-Model': modelInput.value.trim() || defaultModel }
+                            : {}),
                     },
                     body: JSON.stringify(payload),
                     credentials: 'same-origin',

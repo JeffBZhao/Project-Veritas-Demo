@@ -1,14 +1,30 @@
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import HttpResponseRedirect
 from django.db.models import Sum, Count, F, Q
+from django.db import transaction, IntegrityError
 from django.db.models.functions import Coalesce
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.utils.translation import gettext as _
+from django.utils import timezone
 import json
+import os
+import re
 
-from topics.models import ArgumentNode, Topic, Relation, VoteRecord, JuryTrial, Tag, WormholeLink, ArticleAnalysis
+from topics.models import (
+    ArgumentNode,
+    Topic,
+    Relation,
+    SitePhaseConfig,
+    VoteRecord,
+    JuryTrial,
+    Tag,
+    WormholeLink,
+    ArticleAnalysis,
+    TopicDailySnapshot,
+    UserPostRegionLog,
+)
 from topics.forms import ArgumentForm
 from topics.ai_utils import get_embedding, find_similar_topics, analyze_content
 from .users import get_and_refresh_profile, get_base_context
@@ -16,12 +32,64 @@ from .users import get_and_refresh_profile, get_base_context
 # ✅ 設定每日 AI 診斷配額
 AI_LIMIT_PER_DAY = 10
 
+def get_request_country_code(request):
+    """Return a privacy-safe two-letter country code; never inspect or store an IP."""
+    country = request.headers.get('CF-IPCountry') or request.META.get('HTTP_CF_IPCOUNTRY')
+    if country:
+        country = country.strip().upper()
+        if re.fullmatch(r'[A-Z]{2}', country) and country not in ('XX', 'T1'):
+            return country
+
+    test_country = request.headers.get('X-Test-Country') or request.META.get('HTTP_X_TEST_COUNTRY')
+    if test_country:
+        test_country = test_country.strip().upper()
+        if re.fullmatch(r'[A-Z]{2}', test_country):
+            return test_country
+
+    return os.environ.get('VERITAS_DEFAULT_COUNTRY', 'UNKNOWN').strip().upper()[:2] or 'UNKNOWN'
+
+def record_post_region(request, profile):
+    UserPostRegionLog.objects.create(
+        user=profile,
+        country_code=get_request_country_code(request),
+    )
+
+def record_topic_daily_snapshot(topic):
+    support_relations = list(
+        Relation.objects.filter(
+            target=topic,
+            relation_type='SUPPORT',
+            status='ACTIVE',
+        ).values_list('source__upvotes', flat=True)
+    )
+    oppose_relations = list(
+        Relation.objects.filter(
+            target=topic,
+            relation_type='OPPOSE',
+            status='ACTIVE',
+        ).values_list('source__upvotes', flat=True)
+    )
+    has_support_relations = Relation.objects.filter(target=topic, relation_type='SUPPORT').exists()
+    has_oppose_relations = Relation.objects.filter(target=topic, relation_type='OPPOSE').exists()
+    support_votes = sum(support_relations) if has_support_relations else topic.upvotes
+    oppose_votes = sum(oppose_relations) if has_oppose_relations else topic.downvotes
+    snapshot, _ = TopicDailySnapshot.objects.update_or_create(
+        topic=topic,
+        date=timezone.now().date(),
+        defaults={
+            'support_votes': support_votes,
+            'oppose_votes': oppose_votes,
+            'net_support': support_votes - oppose_votes,
+        },
+    )
+    return snapshot
+
 def index(request):
     current_lang = request.LANGUAGE_CODE
     
     base_topics = Topic.objects.filter(language=current_lang, status__in=['ACTIVE', 'FROZEN']).annotate(
-        total_support=Coalesce(Sum('incoming_links__source__upvotes', filter=Q(incoming_links__relation_type='SUPPORT')), 0),
-        total_oppose=Coalesce(Sum('incoming_links__source__upvotes', filter=Q(incoming_links__relation_type='OPPOSE')), 0),
+        total_support=Coalesce(Sum('incoming_links__source__upvotes', filter=Q(incoming_links__relation_type='SUPPORT', incoming_links__status='ACTIVE')), 0),
+        total_oppose=Coalesce(Sum('incoming_links__source__upvotes', filter=Q(incoming_links__relation_type='OPPOSE', incoming_links__status='ACTIVE')), 0),
         heat_score=F('total_support') + F('total_oppose')
     ).order_by('-heat_score', '-created_at')
 
@@ -39,9 +107,9 @@ def index(request):
         topic.oppose_percentage = (
             100 - topic.support_percentage if topic.total_votes else 0
         )
-        topic.top_support = topic.incoming_links.filter(relation_type='SUPPORT').order_by('-source__upvotes').first()
+        topic.top_support = topic.incoming_links.filter(relation_type='SUPPORT', status='ACTIVE').order_by('-source__upvotes').first()
         if topic.top_support: topic.top_support = topic.top_support.source
-        topic.top_oppose = topic.incoming_links.filter(relation_type='OPPOSE').order_by('-source__upvotes').first()
+        topic.top_oppose = topic.incoming_links.filter(relation_type='OPPOSE', status='ACTIVE').order_by('-source__upvotes').first()
         if topic.top_oppose: topic.top_oppose = topic.top_oppose.source
         hot_topics.append(topic)
 
@@ -73,7 +141,13 @@ def index(request):
 def search(request):
     query = request.GET.get('q')
     current_lang = request.LANGUAGE_CODE
-    results = Topic.objects.filter(language=current_lang, title__icontains=query, status='ACTIVE').annotate(reply_count=Count('incoming_links')).order_by('-reply_count') if query else []
+    results = Topic.objects.filter(
+        language=current_lang,
+        title__icontains=query,
+        status='ACTIVE',
+    ).annotate(
+        reply_count=Count('incoming_links', filter=Q(incoming_links__status='ACTIVE')),
+    ).order_by('-reply_count') if query else []
     context = get_base_context(request)
     context.update({'query': query, 'results': results, 'count': len(results)})
     return render(request, 'topics/search_result.html', context)
@@ -89,8 +163,8 @@ def tag_feed(request, tag_name):
         base_topics = base_topics.order_by('-created_at')
     else:
         base_topics = base_topics.annotate(
-            args_support=Coalesce(Sum('incoming_links__source__upvotes', filter=Q(incoming_links__relation_type='SUPPORT')), 0),
-            args_oppose=Coalesce(Sum('incoming_links__source__upvotes', filter=Q(incoming_links__relation_type='OPPOSE')), 0),
+            args_support=Coalesce(Sum('incoming_links__source__upvotes', filter=Q(incoming_links__relation_type='SUPPORT', incoming_links__status='ACTIVE')), 0),
+            args_oppose=Coalesce(Sum('incoming_links__source__upvotes', filter=Q(incoming_links__relation_type='OPPOSE', incoming_links__status='ACTIVE')), 0),
             heat_score=F('args_support') + F('args_oppose')
         ).order_by('-heat_score', '-created_at')
 
@@ -136,17 +210,24 @@ def topic_detail(request, topic_id):
 
             # ✅ AI 診斷配額檢查
             if not force_submit:
-                if profile.daily_ai_count >= AI_LIMIT_PER_DAY:
+                user_api_key = request.headers.get('X-User-OpenRouter-Key')
+                if not user_api_key and profile.daily_ai_count >= AI_LIMIT_PER_DAY:
                     messages.error(request, _("❌ 您今日的 AI 智能診斷配額已用完 ({}/{} )。請明日再來。").format(AI_LIMIT_PER_DAY, AI_LIMIT_PER_DAY))
                     return redirect('topic_detail', topic_id=topic.id)
 
                 embedding = get_embedding(content)
                 similar_topics = find_similar_topics(embedding, language=current_lang) 
-                analysis = analyze_content(content, language=current_lang) 
+                analysis = analyze_content(
+                    content,
+                    language=current_lang,
+                    user_api_key=user_api_key,
+                    model=request.headers.get('X-User-OpenRouter-Model'),
+                )
                 
                 # ✅ 計數增加
-                profile.daily_ai_count += 1
-                profile.save()
+                if not user_api_key:
+                    profile.daily_ai_count += 1
+                    profile.save()
 
                 needs_warning = False
                 if similar_topics: needs_warning = True
@@ -197,7 +278,14 @@ def topic_detail(request, topic_id):
                             new_argument.tags.add(tag_obj)
                             
                 VoteRecord.objects.create(user=profile, topic=new_argument)
-                Relation.objects.create(source=new_argument, target=topic, relation_type=stance)
+                Relation.objects.create(
+                    source=new_argument,
+                    target=topic,
+                    relation_type=stance,
+                    created_by=profile,
+                )
+                record_post_region(request, profile)
+                record_topic_daily_snapshot(topic)
                 
                 if topic.author.user != request.user:
                     from topics.models import Notification
@@ -218,14 +306,44 @@ def topic_detail(request, topic_id):
                 return redirect('topic_detail', topic_id=topic.id)
     else: form = ArgumentForm()
 
-    incoming_relations = topic.incoming_links.all()
-    outgoing_extensions = topic.outgoing_links.filter(relation_type='EXTENSION')
-    parent_relations = topic.outgoing_links.exclude(relation_type='EXTENSION')
+    incoming_relations = topic.incoming_links.exclude(status='SEVERED')
+    outgoing_extensions = topic.outgoing_links.exclude(status='SEVERED').filter(relation_type='EXTENSION')
+    parent_relations = topic.outgoing_links.exclude(status='SEVERED').exclude(relation_type='EXTENSION')
 
     supports = list(incoming_relations.filter(relation_type='SUPPORT').order_by('-source__upvotes'))
     opposes = list(incoming_relations.filter(relation_type='OPPOSE').order_by('-source__upvotes'))
-    support_votes = sum(relation.source.upvotes for relation in supports)
-    oppose_votes = sum(relation.source.upvotes for relation in opposes)
+    discussion_ids = {
+        rel.source_id
+        for rel in supports + opposes
+        if rel.source.status in ('ACTIVE', 'FROZEN', 'DISPROVEN')
+    }
+    discussion_totals = {
+        topic_id: {'SUPPORT': 0, 'OPPOSE': 0}
+        for topic_id in discussion_ids
+    }
+    if discussion_ids:
+        for row in (
+            Relation.objects
+            .filter(
+                target_id__in=discussion_ids,
+                relation_type__in=('SUPPORT', 'OPPOSE'),
+                status='ACTIVE',
+            )
+            .values('target_id', 'relation_type')
+            .annotate(total=Sum('source__upvotes'))
+        ):
+            discussion_totals[row['target_id']][row['relation_type']] = row['total'] or 0
+    for rel in supports + opposes:
+        totals = discussion_totals.get(rel.source_id)
+        if totals:
+            rel.source.total_support_score = totals['SUPPORT']
+            rel.source.total_oppose_score = totals['OPPOSE']
+    support_votes = sum(
+        relation.source.upvotes for relation in supports if relation.status == 'ACTIVE'
+    )
+    oppose_votes = sum(
+        relation.source.upvotes for relation in opposes if relation.status == 'ACTIVE'
+    )
     total_votes = support_votes + oppose_votes
     support_percentage = round(support_votes * 100 / total_votes) if total_votes else 0
     oppose_percentage = 100 - support_percentage if total_votes else 0
@@ -241,8 +359,16 @@ def topic_detail(request, topic_id):
     wormhole = WormholeLink.objects.filter(Q(topic_a=topic) | Q(topic_b=topic)).first()
     if wormhole:
         resonant_topic = wormhole.topic_b if wormhole.topic_a == topic else wormhole.topic_a
-        res_supports = Relation.objects.filter(target=resonant_topic, relation_type='SUPPORT').order_by('-source__upvotes')
-        res_opposes = Relation.objects.filter(target=resonant_topic, relation_type='OPPOSE').order_by('-source__upvotes')
+        res_supports = Relation.objects.filter(
+            target=resonant_topic,
+            relation_type='SUPPORT',
+            status='ACTIVE',
+        ).order_by('-source__upvotes')
+        res_opposes = Relation.objects.filter(
+            target=resonant_topic,
+            relation_type='OPPOSE',
+            status='ACTIVE',
+        ).order_by('-source__upvotes')
         lang_display = _('英語') if resonant_topic.language == 'en' else _('繁體中文')
         support_count = sum(rel.source.upvotes for rel in res_supports)
         oppose_count = sum(rel.source.upvotes for rel in res_opposes)
@@ -302,7 +428,7 @@ def topic_detail(request, topic_id):
             added_node_ids.add(curr_t.id)
 
         if depth < MAX_DEPTH:
-            for rel in curr_t.incoming_links.select_related('source').all():
+            for rel in curr_t.incoming_links.filter(status='ACTIVE').select_related('source'):
                 edge_id = (rel.source.id, curr_t.id, rel.relation_type)
                 if edge_id not in added_edges:
                     added_edges.add(edge_id)
@@ -327,11 +453,17 @@ def topic_detail(request, topic_id):
         'topic_i18n': {
             'share_image_failed': _('生成分享圖失敗，請稍後再試。'),
             'generating': _('⏳ 生成中...'),
+            'vote_confirm': _('本次點讚將消耗 1 AP（當前剩餘 {ap} AP），點讚後不可撤銷；若該議題/論點最終被陪審團判為證偽，您將承擔 -1 信誉分懲罰。確定要支持嗎？'),
+            'voted': _('已點讚'),
         },
     })
     if request.user.is_authenticated:
         profile = get_and_refresh_profile(request.user)
         context['profile'] = profile
+        context['daily_ap'] = profile.daily_ap
+        context['voted_topic_ids'] = set(
+            VoteRecord.objects.filter(user=profile).values_list('topic_id', flat=True)
+        )
         context['remaining_ai_quota'] = max(0, AI_LIMIT_PER_DAY - profile.daily_ai_count)
     else:
         context['remaining_ai_quota'] = AI_LIMIT_PER_DAY
@@ -398,18 +530,25 @@ def create_topic(request):
 
         # ✅ AI 診斷配額檢查
         if not force_submit:
-            if profile.daily_ai_count >= AI_LIMIT_PER_DAY:
+            user_api_key = request.headers.get('X-User-OpenRouter-Key')
+            if not user_api_key and profile.daily_ai_count >= AI_LIMIT_PER_DAY:
                 messages.error(request, _("❌ 您今日的 AI 智能診斷配額已用完 ({}/{} )。請明日再來。").format(AI_LIMIT_PER_DAY, AI_LIMIT_PER_DAY))
                 return render(request, 'topics/create_topic.html', context)
 
             embedding = get_embedding(title)
             similar_topics = find_similar_topics(embedding, language=current_lang)
-            analysis = analyze_content(title, language=current_lang)
+            analysis = analyze_content(
+                title,
+                language=current_lang,
+                user_api_key=user_api_key,
+                model=request.headers.get('X-User-OpenRouter-Model'),
+            )
             
             # ✅ 計數增加
-            profile.daily_ai_count += 1
-            profile.save()
-            context['remaining_ai_quota'] = max(0, AI_LIMIT_PER_DAY - profile.daily_ai_count)
+            if not user_api_key:
+                profile.daily_ai_count += 1
+                profile.save()
+                context['remaining_ai_quota'] = max(0, AI_LIMIT_PER_DAY - profile.daily_ai_count)
 
             needs_warning = False
             if similar_topics: needs_warning = True
@@ -450,6 +589,8 @@ def create_topic(request):
             language=current_lang, status='ACTIVE', upvotes=1, 
             embedding_json=temp_embedding, ai_warning=ai_warning_tag if force_submit else ""
         )
+        record_post_region(request, profile)
+        record_topic_daily_snapshot(new_topic)
 
         if source_analysis and source_node:
             source_node.matched_topic = new_topic
@@ -472,7 +613,13 @@ def create_topic(request):
                 title=support_reason.strip(), author=profile, status='ARGUMENT', upvotes=1, language=current_lang 
             )
             VoteRecord.objects.create(user=profile, topic=new_argument)
-            Relation.objects.create(source=new_argument, target=new_topic, relation_type='SUPPORT')
+            Relation.objects.create(
+                source=new_argument,
+                target=new_topic,
+                relation_type='SUPPORT',
+                created_by=profile,
+            )
+            record_topic_daily_snapshot(new_topic)
 
         if force_submit: messages.warning(request, _("⚠️ 議題已強制發布，並標記了 AI 存疑標籤。"))
         else: messages.success(request, _("🎉 議題發布成功！已扣除 5 AP。"))
@@ -480,41 +627,56 @@ def create_topic(request):
 
 @login_required
 def vote(request, topic_id, vote_type):
-    topic = get_object_or_404(Topic, pk=topic_id)
+    referer = request.META.get('HTTP_REFERER', '/')
     profile = get_and_refresh_profile(request.user)
-    
-    if topic.author == profile:
-        messages.warning(request, _("您不能給自己的觀點投票。"))
-        return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
-    if VoteRecord.objects.filter(user=profile, topic=topic).exists():
-        messages.warning(request, _("您已經支持過這個觀點了。"))
-        return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
-    if profile.daily_ap < 1:
-        messages.error(request, _("精力值不足！投票需要 1 AP。"))
-        return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
 
-    if vote_type == 'up':
-        topic.upvotes += 1
-        if topic.author.user != request.user:
-            topic.author.reputation += 0.1
-            topic.author.save()
-        topic.save()
-        profile.daily_ap -= 1
-        profile.save()
-        VoteRecord.objects.create(user=profile, topic=topic)
-        
-        if topic.author.user != request.user:
-            from topics.models import Notification
-            title_snippet = topic.title[:30] + ("..." if len(topic.title) > 30 else "")
-            Notification.objects.create(
-                user=topic.author,
-                category='SOCIAL',
-                message=_('👍 您的觀點「%(title)s」獲得了 %(display_id)s 的點讚支持！') % {
-                    'title': title_snippet,
-                    'display_id': profile.display_id,
-                }
-            )
-        messages.success(request, _("投票成功！"))
+    try:
+        with transaction.atomic():
+            topic = Topic.objects.select_for_update().get(pk=topic_id)
+            locked_profile = type(profile).objects.select_for_update().get(pk=profile.pk)
+
+            if topic.author_id == locked_profile.pk:
+                messages.warning(request, _("您不能給自己的觀點投票。"))
+                return HttpResponseRedirect(referer)
+            if VoteRecord.objects.filter(user=locked_profile, topic=topic).exists():
+                messages.warning(request, _("您已經支持過這個觀點了。"))
+                return HttpResponseRedirect(referer)
+            if locked_profile.daily_ap < 1:
+                messages.error(request, _("精力值不足！投票需要 1 AP。"))
+                return HttpResponseRedirect(referer)
+            if vote_type != 'up':
+                return HttpResponseRedirect(referer)
+
+            topic.upvotes += 1
+            topic.save(update_fields=['upvotes'])
+            if topic.author_id != locked_profile.pk:
+                topic.author.reputation = topic.author.reputation + 0.1
+                topic.author.save(update_fields=['reputation'])
+            locked_profile.daily_ap -= 1
+            locked_profile.save(update_fields=['daily_ap'])
+            try:
+                VoteRecord.objects.create(user=locked_profile, topic=topic)
+            except IntegrityError:
+                transaction.set_rollback(True)
+                messages.warning(request, _("您已經支持過這個觀點了。"))
+                return HttpResponseRedirect(referer)
+
+            record_topic_daily_snapshot(topic)
+
+            if topic.author_id != locked_profile.pk:
+                from topics.models import Notification
+                title_snippet = topic.title[:30] + ("..." if len(topic.title) > 30 else "")
+                Notification.objects.create(
+                    user=topic.author,
+                    category='SOCIAL',
+                    message=_('👍 您的觀點「%(title)s」獲得了 %(display_id)s 的點讚支持！') % {
+                        'title': title_snippet,
+                        'display_id': locked_profile.display_id,
+                    }
+                )
+            messages.success(request, _("投票成功！"))
+    except IntegrityError:
+        messages.warning(request, _("您已經支持過這個觀點了。"))
     return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
 
 @login_required
@@ -545,7 +707,12 @@ def activate_topic(request, topic_id):
             return render(request, 'topics/activate.html', context)
             
         try:
-            analysis = analyze_content(topic.title, language=current_lang) 
+            analysis = analyze_content(
+                topic.title,
+                language=current_lang,
+                user_api_key=request.headers.get('X-User-OpenRouter-Key'),
+                model=request.headers.get('X-User-OpenRouter-Model'),
+            )
             tags_list = analysis.get('tags', [])
             for t_name in tags_list:
                 t_name = t_name.strip().strip('#')
@@ -566,7 +733,12 @@ def activate_topic(request, topic_id):
             source_url=source_url, evidence_level=evidence_level, language=current_lang 
         )
         VoteRecord.objects.create(user=profile, topic=new_argument)
-        Relation.objects.create(source=new_argument, target=topic, relation_type=request.POST.get('stance'))
+        Relation.objects.create(
+            source=new_argument,
+            target=topic,
+            relation_type=request.POST.get('stance'),
+            created_by=profile,
+        )
         messages.success(request, _("🚀 激活成功！已升級為獨立主議題。"))
         return redirect('topic_detail', topic_id=topic.id)
 

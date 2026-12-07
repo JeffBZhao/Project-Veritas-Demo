@@ -9,6 +9,31 @@ import uuid
 import hashlib
 from datetime import timedelta
 
+
+class SitePhaseConfig(models.Model):
+    PHASE_CHOICES = [
+        ('PIONEER', _('拓荒者階段')),
+        ('NORMAL', _('一般階段')),
+    ]
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    phase = models.CharField(max_length=10, choices=PHASE_CHOICES, default='NORMAL')
+    milestone_topics = models.PositiveIntegerField(default=500)
+    milestone_users = models.PositiveIntegerField(default=100)
+
+    class Meta:
+        verbose_name = _('網站階段設定')
+        verbose_name_plural = _('網站階段設定')
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def current(cls):
+        return cls.objects.first() or cls(phase='NORMAL')
+
+
 class UserProfile(models.Model):
     VERIFICATION_STATUS_CHOICES = [
         ('UNVERIFIED', _('Ghost / Unverified')),
@@ -17,6 +42,7 @@ class UserProfile(models.Model):
 
     user = models.OneToOneField(User, on_delete=models.CASCADE)
     display_id = models.CharField("匿名顯示ID", max_length=50) 
+    is_pioneer = models.BooleanField(_("拓荒者"), default=False)
     reputation = models.FloatField("信譽分", default=50.0, db_index=True)
     daily_ap = models.IntegerField("今日剩餘AP", default=10)
     daily_ai_count = models.PositiveIntegerField(default=0)
@@ -43,13 +69,15 @@ class UserProfile(models.Model):
         today = timezone.now().date()
         if self.last_active_date < today:
             if self.verification_status == 'UNVERIFIED':
-                self.daily_ap = 5
+                base_ap = 5
             elif self.reputation >= 50:
                 bonus = int((self.reputation - 50) / 10)
-                self.daily_ap = min(10 + bonus, 20)
+                base_ap = min(10 + bonus, 20)
             else:
                 penalty = int((50 - self.reputation) / 10)
-                self.daily_ap = max(10 - penalty, 3)
+                base_ap = max(10 - penalty, 3)
+
+            self.daily_ap = base_ap * (3 if SitePhaseConfig.current().phase == 'PIONEER' else 1)
 
             self.daily_ai_count = 0
             self.last_active_date = today
@@ -127,26 +155,104 @@ class Relation(models.Model):
         ('EXTENSION', _('🔗 延伸為子議題'))
     ]
     relation_type = models.CharField(choices=TYPE_CHOICES, max_length=20, default='SUPPORT', db_index=True)
+    created_at = models.DateTimeField(default=timezone.now, editable=False, db_index=True)
+    created_by = models.ForeignKey(
+        UserProfile,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='created_relations',
+    )
+    STATUS_CHOICES = [
+        ('ACTIVE', _('有效連線')),
+        ('FROZEN', _('審查凍結')),
+        ('SEVERED', _('已切斷')),
+    ]
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='ACTIVE', db_index=True)
+    off_topic_motions = models.PositiveIntegerField(default=0)
 
 class VoteRecord(models.Model):
     user = models.ForeignKey(UserProfile, on_delete=models.CASCADE)
     topic = models.ForeignKey(Topic, on_delete=models.CASCADE)
-    created_at = models.DateTimeField(auto_now_add=True)
-    class Meta: unique_together = ('user', 'topic')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['user', 'topic'],
+                name='unique_user_topic_vote',
+            )
+        ]
+
+
+class UserPostRegionLog(models.Model):
+    user = models.ForeignKey(
+        UserProfile,
+        on_delete=models.CASCADE,
+        related_name='post_region_logs',
+    )
+    country_code = models.CharField(max_length=2, default='UNKNOWN')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+
+class TopicDailySnapshot(models.Model):
+    topic = models.ForeignKey(
+        Topic,
+        on_delete=models.CASCADE,
+        related_name='daily_snapshots',
+    )
+    date = models.DateField(db_index=True)
+    support_votes = models.PositiveIntegerField(default=0)
+    oppose_votes = models.PositiveIntegerField(default=0)
+    net_support = models.IntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['topic', 'date'],
+                name='unique_topic_daily_snapshot',
+            )
+        ]
 
 class MotionRecord(models.Model):
     user = models.ForeignKey(UserProfile, on_delete=models.CASCADE)
     topic = models.ForeignKey(Topic, on_delete=models.CASCADE)
+    target_relation = models.ForeignKey(
+        Relation,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='motion_records',
+    )
     motion_type = models.CharField(max_length=20)
     
     # ✅ 新增：原告提請動議的簡述理由 (讓陪審員能快速定位問題)
     reason = models.CharField("舉報理由", max_length=500, blank=True, null=True)
     
     created_at = models.DateTimeField(auto_now_add=True)
-    class Meta: unique_together = ('user', 'topic', 'motion_type')
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=('user', 'topic', 'motion_type'),
+                condition=models.Q(target_relation__isnull=True),
+                name='unique_topic_motion_per_user',
+            ),
+            models.UniqueConstraint(
+                fields=('user', 'target_relation', 'motion_type'),
+                condition=models.Q(target_relation__isnull=False),
+                name='unique_relation_motion_per_user',
+            ),
+        ]
 
 class JuryTrial(models.Model):
-    topic = models.OneToOneField(Topic, on_delete=models.CASCADE, verbose_name="受審議題")
+    topic = models.OneToOneField(Topic, on_delete=models.CASCADE, null=True, blank=True, verbose_name="受審議題")
+    target_relation = models.ForeignKey(
+        Relation,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='jury_trials',
+    )
     
     TRIAL_STATUS = [
         ('RECRUITING', _('👨‍⚖️ 徵召陪審員中')), 
@@ -167,6 +273,18 @@ class JuryTrial(models.Model):
     ]
     verdict = models.CharField(choices=VERDICT_CHOICES, default='PENDING', max_length=20)
     required_jurors = models.IntegerField(default=7)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=('target_relation',),
+                condition=models.Q(
+                    target_relation__isnull=False,
+                    status__in=('RECRUITING', 'DELIBERATING'),
+                ),
+                name='unique_open_relation_jury_trial',
+            ),
+        ]
 
 class JuryVote(models.Model):
     trial = models.ForeignKey(JuryTrial, on_delete=models.CASCADE, related_name='votes')
@@ -250,12 +368,30 @@ class ArticleAnalysis(models.Model):
     source_url = models.URLField(_('來源連結'), blank=True)
     dag_json = models.JSONField(_('DAG 圖結構'), blank=True, null=True)
     root_summary = models.TextField(_('結論摘要'), blank=True)
+    model_used = models.CharField(_('生成模型'), max_length=120, blank=True, default='')
     conclusion_status = models.CharField(_('根結論狀態'), max_length=20, choices=CONCLUSION_CHOICES, default='UNKNOWN', db_index=True)
     status = models.CharField(_('處理狀態'), max_length=20, choices=STATUS_CHOICES, default='PENDING', db_index=True)
     language = models.CharField(_('輸出語言'), max_length=20, default='zh-hant', db_index=True)
     is_public = models.BooleanField(_('公開報告'), default=False, db_index=True)
     view_count = models.PositiveIntegerField(_('瀏覽次數'), default=0, db_index=True)
     created_at = models.DateTimeField(_('建立時間'), auto_now_add=True, db_index=True)
+
+    @property
+    def is_analysis_failed(self):
+        if self.status == 'FAILED':
+            return True
+        if self.status != 'COMPLETED':
+            return False
+        if not isinstance(self.dag_json, dict):
+            return True
+        if self.dag_json.get('status') in {'failed', 'skipped'} or self.dag_json.get('error'):
+            return True
+        nodes = self.dag_json.get('nodes')
+        return not isinstance(nodes, list) or not nodes
+
+    @property
+    def is_analysis_successful(self):
+        return self.status == 'COMPLETED' and not self.is_analysis_failed
 
     class Meta:
         ordering = ['-created_at']
@@ -388,6 +524,18 @@ def is_conflict(user_profile: UserProfile, topic: Topic) -> bool:
     return False
 
 
+def is_relation_conflict(user_profile: UserProfile, relation: Relation) -> bool:
+    if relation.created_by_id == user_profile.id:
+        return True
+    if relation.source.author_id == user_profile.id or relation.target.author_id == user_profile.id:
+        return True
+    if MotionRecord.objects.filter(target_relation=relation, user=user_profile).exists():
+        return True
+    if JuryVote.objects.filter(trial__target_relation=relation, juror=user_profile).exists():
+        return True
+    return False
+
+
 def get_jury_threshold() -> float:
     total_users = UserProfile.objects.count()
     if total_users == 0:
@@ -407,6 +555,7 @@ def get_eligible_jurors(
     topic: Topic,
     min_reputation: float | None = None,
     max_daily_trials: int = 3,
+    target_relation: Relation | None = None,
 ):
     """Return a queryset/list of UserProfile that match basic eligibility rules.
 
@@ -431,6 +580,8 @@ def get_eligible_jurors(
     eligible = []
     for u in candidates:
         # exclude if conflict
+        if target_relation and is_relation_conflict(u, target_relation):
+            continue
         if is_conflict(u, topic):
             continue
         # exclude if negative reputation events in last 30 days
@@ -449,21 +600,33 @@ def select_random_jurors(
     topic: Topic,
     required_jurors: int = None,
     min_reputation: float | None = None,
+    target_relation: Relation | None = None,
 ):
     """Securely select jurors from eligible pool using cryptographic randomness.
 
     Returns: CaseAssignment instance and list of selected user ids (anonymized mapping should be applied elsewhere).
     """
+    trial = (
+        target_relation.jury_trials.order_by('-id').first()
+        if target_relation
+        else getattr(topic, 'jurytrial', None)
+    )
     if required_jurors is None:
-        required_jurors = topic.jurytrial.required_jurors if hasattr(topic, 'jurytrial') else 7
+        required_jurors = trial.required_jurors if trial else 7
+    if trial is None:
+        raise ValueError('A jury trial must exist before selecting jurors.')
 
-    eligible = get_eligible_jurors(topic, min_reputation=min_reputation)
+    eligible = get_eligible_jurors(
+        topic,
+        min_reputation=min_reputation,
+        target_relation=target_relation,
+    )
     pool_size = len(eligible)
     if pool_size < required_jurors:
         # record audit log and raise
         payload = json.dumps({'reason': 'insufficient_pool', 'pool_size': pool_size, 'required': required_jurors})
         h = hashlib.sha256(payload.encode()).hexdigest()
-        CaseAuditLog.objects.create(trial=topic.jurytrial, event_type='assignment_failed', payload=payload, event_hash=h)
+        CaseAuditLog.objects.create(trial=trial, event_type='assignment_failed', payload=payload, event_hash=h)
         return None, []
 
     # Anti-collusion helpers
@@ -507,7 +670,7 @@ def select_random_jurors(
 
     assignment = CaseAssignment.objects.create(
         assignment_id=hashlib.sha1((seed + str(timezone.now().timestamp())).encode()).hexdigest(),
-        trial=topic.jurytrial,
+        trial=trial,
         selected_ids_json=json.dumps(selected),
         eligible_pool_size=pool_size,
         hash_seed=seed_hash,
@@ -517,6 +680,6 @@ def select_random_jurors(
     # write audit log
     audit_payload = json.dumps({'assignment_id': assignment.assignment_id, 'eligible_pool_size': pool_size, 'seed_hash': seed_hash, 'selected': selected})
     audit_hash = hashlib.sha256(audit_payload.encode()).hexdigest()
-    CaseAuditLog.objects.create(trial=topic.jurytrial, event_type='assignment_created', payload=audit_payload, event_hash=audit_hash)
+    CaseAuditLog.objects.create(trial=trial, event_type='assignment_created', payload=audit_payload, event_hash=audit_hash)
 
     return assignment, selected

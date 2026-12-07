@@ -1,98 +1,20 @@
 import json
 
 from django.contrib.auth.decorators import login_required
+from django.contrib import messages
 from django.db.models import Count, F, Q
 from django.http import JsonResponse
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
+from django.views.decorators.http import require_POST
 
 from topics.ai_utils import create_analysis_record, match_argument_nodes_to_topics, normalize_analysis_language
 from topics.models import ArgumentNode, ArticleAnalysis, Topic
 from topics.views.users import get_and_refresh_profile
 
 AI_LIMIT_PER_DAY = 10
-
-
-def _build_reasoning_chains(analysis):
-    dag = analysis.dag_json or {}
-    nodes = dag.get('nodes') or []
-    if not isinstance(nodes, list) or not nodes:
-        return []
-
-    by_id = {}
-    child_map = {}
-    for node in nodes:
-        if not isinstance(node, dict):
-            continue
-        node_id = str(node.get('id'))
-        if node_id and node_id != 'None':
-            by_id[node_id] = node
-        parent_id = node.get('parent_id')
-        if parent_id is not None:
-            child_map.setdefault(str(parent_id), []).append(node_id)
-
-    root_ids = []
-    seen_children = set(child_map.keys())
-    for node in nodes:
-        if not isinstance(node, dict):
-            continue
-        node_id = str(node.get('id'))
-        if node.get('parent_id') is None and node_id not in seen_children:
-            root_ids.append(node_id)
-    for node in nodes:
-        if not isinstance(node, dict):
-            continue
-        node_id = str(node.get('id'))
-        if node.get('parent_id') is None and node_id not in root_ids:
-            root_ids.append(node_id)
-
-    chains = []
-    for root_id in root_ids[:3]:
-        root = by_id.get(root_id)
-        if not root:
-            continue
-        current = [root]
-        queue = [root_id]
-        seen = set()
-        while queue:
-            current_id = queue.pop(0)
-            if current_id in seen:
-                continue
-            seen.add(current_id)
-            for child_id in child_map.get(current_id, []):
-                child = by_id.get(str(child_id))
-                if child:
-                    current.append(child)
-                    queue.append(str(child_id))
-
-        premises = []
-        for node in current[1:]:
-            text = str(node.get('node_text') or '').strip()
-            if text:
-                premises.append(text)
-
-        conclusion = str(root.get('node_text') or '').strip() or analysis.original_title or _('結論')
-        gate = 'AND'
-        for node in nodes:
-            if isinstance(node, dict) and node.get('parent_id') == root_id and str(node.get('relation_type') or '').upper() == 'OR':
-                gate = 'OR'
-                break
-        if premises:
-            chains.append({
-                'conclusion': conclusion,
-                'premises': premises[:3],
-                'gate': gate,
-                'formula': f"{(' + '.join(premises[:2]))} = {conclusion}" if len(premises) <= 2 else f"{(' + '.join(premises[:2]))} + ... = {conclusion}",
-            })
-        else:
-            chains.append({
-                'conclusion': conclusion,
-                'premises': [],
-                'gate': gate,
-                'formula': conclusion,
-            })
-    return chains
 
 
 def _topic_consensus_state(topic):
@@ -172,13 +94,23 @@ def logic_lab(request):
         profile = None
         remaining_quota = AI_LIMIT_PER_DAY
 
-    public_analyses = ArticleAnalysis.objects.filter(
+    public_candidates = ArticleAnalysis.objects.filter(
         is_public=True,
+        status='COMPLETED',
         language=request.LANGUAGE_CODE,
-    ).order_by('-view_count', '-created_at')
+    ).exclude(dag_json__isnull=True).order_by('-view_count', '-created_at')
+    public_analyses = [
+        analysis for analysis in public_candidates
+        if analysis.is_analysis_successful
+    ]
+    my_analyses = (
+        ArticleAnalysis.objects.filter(user=request.user).order_by('-created_at')
+        if request.user.is_authenticated else ArticleAnalysis.objects.none()
+    )
 
     return render(request, 'topics/analysis_home.html', {
         'public_analyses': public_analyses,
+        'my_analyses': my_analyses,
         'remaining_quota': remaining_quota,
         'ai_limit_per_day': AI_LIMIT_PER_DAY,
         'profile': profile,
@@ -208,7 +140,8 @@ def logic_lab_api(request):
         return JsonResponse({'error': 'Method not allowed'}, status=405)
 
     profile = get_and_refresh_profile(request.user)
-    if int(profile.daily_ai_count or 0) >= AI_LIMIT_PER_DAY:
+    user_api_key = request.headers.get('X-User-OpenRouter-Key')
+    if not user_api_key and int(profile.daily_ai_count or 0) >= AI_LIMIT_PER_DAY:
         return JsonResponse({
             'error': _('今日可用次數已用盡，剩餘 %(remaining)s 次。') % {
                 'remaining': max(0, AI_LIMIT_PER_DAY - int(profile.daily_ai_count or 0)),
@@ -224,47 +157,58 @@ def logic_lab_api(request):
     if not text:
         return JsonResponse({'error': 'Please provide a text payload.'}, status=400)
 
-    profile.daily_ai_count = int(profile.daily_ai_count or 0) + 1
-    profile.save(update_fields=['daily_ai_count'])
+    if not user_api_key:
+        profile.daily_ai_count = int(profile.daily_ai_count or 0) + 1
+        profile.save(update_fields=['daily_ai_count'])
 
     requested_language = normalize_analysis_language(getattr(request, 'LANGUAGE_CODE', 'zh-hant'))
     analysis = create_analysis_record(
         user=request.user,
-        title=(payload.get('title') or _('未命名論證樹')).strip()[:500],
+        title=(payload.get('title') or '').strip()[:500],
         text=text,
         source_url=(payload.get('source_url') or '').strip(),
         language=requested_language,
+        user_api_key=user_api_key,
+        model=(
+            str(
+                request.headers.get('X-User-OpenRouter-Model')
+                or payload.get('model')
+                or 'openai/gpt-4o'
+            ).strip()[:120]
+            if user_api_key else None
+        ),
     )
 
-    return JsonResponse({
+    response_data = {
         'id': str(analysis.id),
         'status': analysis.status,
         'title': analysis.original_title,
         'dag_json': analysis.dag_json,
         'root_summary': analysis.root_summary,
         'conclusion_status': analysis.conclusion_status,
-    })
+    }
+    if analysis.is_analysis_failed:
+        response_data['error'] = (analysis.dag_json or {}).get('error') or _('分析未能完成，請稍後再試。')
+        return JsonResponse(response_data, status=502)
+    return JsonResponse(response_data)
 
 
 def logic_lab_detail(request, analysis_id):
     analysis = get_object_or_404(ArticleAnalysis, pk=analysis_id)
-    user_id = getattr(request.user, 'id', None)
+    is_owner = request.user.is_authenticated and analysis.user_id == request.user.id
 
-    if analysis.user_id != user_id and not analysis.is_public:
+    if (not analysis.is_public or analysis.is_analysis_failed) and not is_owner:
         return render(request, 'topics/analysis_detail.html', {'access_denied': True}, status=403)
 
     analysis.view_count = int(analysis.view_count or 0) + 1
     analysis.save(update_fields=['view_count'])
 
-    reasoning_chains = _build_reasoning_chains(analysis)
     node_topic_states = _build_node_topic_states(analysis)
 
     return render(request, 'topics/analysis_detail.html', {
         'analysis': analysis,
-        'is_owner': bool(user_id) and analysis.user_id == user_id,
+        'is_owner': is_owner,
         'access_denied': False,
-        'reasoning_chains': reasoning_chains,
-        'analysis_topic': analysis.topic,
         'node_topic_states': node_topic_states,
         'logic_i18n': {
             'collapse_text': _('📄 收起完整文本'),
@@ -285,11 +229,26 @@ def logic_lab_detail(request, analysis_id):
 
 
 @login_required
+@require_POST
 def logic_lab_make_public(request, analysis_id):
     analysis = get_object_or_404(ArticleAnalysis, pk=analysis_id)
     if analysis.user_id != request.user.id:
         return JsonResponse({'error': _('僅提交者可公開此報告。')}, status=403)
 
+    if not analysis.is_analysis_successful:
+        return JsonResponse({'error': _('解剖失敗，無法公開此報告。')}, status=400)
+
     analysis.is_public = True
     analysis.save(update_fields=['is_public'])
-    return JsonResponse({'status': 'ok', 'is_public': True, 'id': str(analysis.id)})
+    messages.success(request, _('報告已公開。'))
+    if request.headers.get('x-requested-with') == 'XMLHttpRequest':
+        return JsonResponse({'status': 'ok', 'is_public': True, 'id': str(analysis.id)})
+
+    next_url = request.POST.get('next', '')
+    if not url_has_allowed_host_and_scheme(
+        next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        next_url = reverse('logic_lab_detail', args=[analysis.id])
+    return redirect(next_url)

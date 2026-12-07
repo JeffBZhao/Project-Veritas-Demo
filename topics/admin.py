@@ -1,6 +1,6 @@
 from django.contrib import admin
 from .models import (
-	UserProfile, Topic, Relation, VoteRecord, MotionRecord,
+	UserProfile, SitePhaseConfig, Topic, Relation, VoteRecord, MotionRecord,
 	JuryTrial, JuryVote, Notification, ReputationLog, TrialReview,
 	JurorEligibility, CaseAssignment, CaseAuditLog, CaseChallenge, CaseReviewTrigger
 )
@@ -31,6 +31,7 @@ class CaseAuditLogAdmin(admin.ModelAdmin):
 
 
 admin.site.register(UserProfile)
+admin.site.register(SitePhaseConfig)
 admin.site.register(Topic)
 admin.site.register(Relation)
 admin.site.register(VoteRecord)

@@ -5,10 +5,20 @@ from django.contrib.auth import login
 from django.contrib import messages
 from django.utils import timezone
 from django.utils.translation import gettext as _
+from django.views.decorators.cache import never_cache
 from datetime import timedelta
-from topics.models import UserProfile
+from topics.models import UserProfile, SitePhaseConfig
 
-from topics.models import UserProfile, Notification, Topic, VoteRecord, NameHistory, ReputationLog
+from topics.models import (
+    ArticleAnalysis,
+    UserProfile,
+    Notification,
+    Topic,
+    VoteRecord,
+    NameHistory,
+    ReputationLog,
+    UserPostRegionLog,
+)
 from topics.forms import ProfileSettingsForm
 
 # === 全局輔助函數 ===
@@ -25,6 +35,21 @@ def get_unread_notif_count(profile):
     if profile:
         return Notification.objects.filter(user=profile, is_read=False).count()
     return 0
+
+def get_recent_post_regions(profile):
+    cutoff = timezone.now() - timedelta(days=180)
+    codes = list(
+        UserPostRegionLog.objects
+        .filter(user=profile, created_at__gte=cutoff)
+        .exclude(country_code='UNKNOWN')
+        .values_list('country_code', flat=True)
+        .distinct()
+        .order_by('country_code')
+    )
+    if not codes:
+        return {'codes': [], 'multiple': False, 'unknown': True}
+    return {'codes': codes, 'multiple': len(codes) > 1, 'unknown': False}
+
 
 def get_base_context(request):
     context = {'user_ap': 0, 'unread_notifs': 0}
@@ -50,7 +75,14 @@ def signup(request):
         form = UserCreationForm(request.POST)
         if form.is_valid():
             user = form.save()
-            UserProfile.objects.create(user=user, display_id=user.username, reputation=50, daily_ap=10)
+            is_pioneer = SitePhaseConfig.current().phase == 'PIONEER'
+            UserProfile.objects.create(
+                user=user,
+                display_id=user.username,
+                reputation=50,
+                daily_ap=30 if is_pioneer else 10,
+                is_pioneer=is_pioneer,
+            )
             login(request, user)
             return redirect('index')
     else: form = UserCreationForm()
@@ -69,8 +101,10 @@ def profile(request):
         'profile': profile_obj, 
         'name_history': name_history,
         'my_topics': my_topics, 
+        'my_analyses': ArticleAnalysis.objects.filter(user=request.user).order_by('-created_at'),
         'topic_count': my_topics.count(), 
-        'upvoted_topics': upvoted_topics
+        'upvoted_topics': upvoted_topics,
+        'recent_post_regions': get_recent_post_regions(profile_obj),
     })
     return render(request, 'topics/profile.html', context)
 
@@ -141,8 +175,11 @@ def verify_demo_account(request):
     messages.success(request, _("✅ Demo 認證已生效，您的帳戶已轉為已驗證狀態。"))
     return redirect('profile_settings')
 
-def public_profile(request, profile_id):
-    target_profile = get_object_or_404(UserProfile, pk=profile_id)
+def public_profile(request, display_id):
+    try:
+        target_profile = get_object_or_404(UserProfile, pk=int(display_id))
+    except (TypeError, ValueError):
+        target_profile = get_object_or_404(UserProfile, display_id=display_id)
     penalty_logs = target_profile.rep_logs.filter(amount__lte=0).order_by('-created_at')
     total_topics = Topic.objects.filter(author=target_profile).count()
     disproven_topics = Topic.objects.filter(author=target_profile, status='DISPROVEN').count()
@@ -152,7 +189,19 @@ def public_profile(request, profile_id):
     context.update({
         'target': target_profile,
         'name_history': name_history,
+        'public_analyses': ArticleAnalysis.objects.filter(
+            user=target_profile.user,
+            is_public=True,
+        ).order_by('-created_at'),
         'penalty_logs': penalty_logs,
-        'stats': {'total_topics': total_topics, 'disproven_topics': disproven_topics}
+        'stats': {'total_topics': total_topics, 'disproven_topics': disproven_topics},
+        'recent_post_regions': get_recent_post_regions(target_profile),
     })
     return render(request, 'topics/public_profile.html', context)
+
+
+@never_cache
+def openrouter_callback(request):
+    response = render(request, 'topics/openrouter_callback.html')
+    response['Referrer-Policy'] = 'no-referrer'
+    return response

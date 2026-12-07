@@ -38,7 +38,7 @@
 
 <article>
     <header>
-        <small>{% trans "議題 ID:" %} #{{ topic.id }} | {% trans "發起人:" %} <a href="{% url 'public_profile' topic.author.id %}" style="color: inherit;">{{ topic.author.display_id }}</a>{% if topic.author.verification_status == 'UNVERIFIED' %}<span style="color: #b91c1c; font-weight: bold; margin-left: 6px;">⚠️ {% trans "未認證用戶" %}</span>{% elif topic.author.verification_status == 'DEMO_VERIFIED' %}<span style="color: #229954; font-weight: bold; margin-left: 6px;">✅ {% trans "已完成 Demo 認證" %}</span>{% endif %} • <time class="local-time" datetime="{{ topic.created_at|date:'c' }}">{{ topic.created_at|date:"Y-m-d H:i" }} (UTC)</time></small>
+        <small>{% trans "議題 ID:" %} #{{ topic.id }} | {% trans "發起人:" %} <a href="{% url 'public_profile' topic.author.id %}" style="color: inherit;">{{ topic.author.display_id }}</a>{% if topic.author.is_pioneer %}<span style="color:#805b00;font-weight:bold;margin-left:6px;">🏅 {% trans "拓荒者" %}</span>{% endif %}{% if topic.author.verification_status == 'UNVERIFIED' %}<span style="color: #b91c1c; font-weight: bold; margin-left: 6px;">⚠️ {% trans "未認證用戶" %}</span>{% elif topic.author.verification_status == 'DEMO_VERIFIED' %}<span style="color: #229954; font-weight: bold; margin-left: 6px;">✅ {% trans "已完成 Demo 認證" %}</span>{% endif %} • <time class="local-time" datetime="{{ topic.created_at|date:'c' }}">{{ topic.created_at|date:"Y-m-d H:i" }} (UTC)</time></small>
     </header>
     <h2>
         {{ topic.title }}

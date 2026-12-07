@@ -23,6 +23,12 @@
             </div>
         {% endif %}
 
+        <section style="padding:16px;border:1px solid #dfe6e9;border-radius:8px;background:#f8fafc;margin:20px 0;">
+            <strong>{% trans "自帶 AI 額度" %}</strong>
+            <p style="margin:8px 0;">{% trans "連接 OpenRouter 後，長文邏輯解剖可由您的 OpenRouter 額度支付，不受網站每日次數限制。Key 僅保存在此瀏覽器分頁。" %}</p>
+            {% include 'topics/includes/_openrouter_controls.html' %}
+        </section>
+
         <form method="post">
             {% csrf_token %}
             

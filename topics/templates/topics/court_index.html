@@ -94,6 +94,9 @@
                             <h4 style="margin: 0; line-height: 1.4;">
                                 <a href="{% url 'topic_detail' record.topic.id %}" style="color: #2c3e50; text-decoration: none;">"{{ record.topic.title }}"</a>
                             </h4>
+                            {% if record.relation_parent %}
+                                <small style="color:#666;">{% trans "檢視連線指向主題：" %} <a href="{% url 'topic_detail' record.relation_parent.id %}">{{ record.relation_parent.title }}</a></small>
+                            {% endif %}
                         </div>
                         <div style="text-align: right; min-width: 120px;">
                             {% if record.trial.verdict == 'GUILTY' %}
@@ -138,7 +141,13 @@
                         <div style="margin-bottom: 20px;">
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                                 <span class="section-title" style="color: #2980b9;">🛡️ {% trans "被告申訴" %}</span>
-                                {% if record.trial.verdict == 'GUILTY' %}
+                                {% if record.trial.target_relation_id %}
+                                    {% if record.trial.verdict == 'GUILTY' %}
+                                        <span style="font-size: 0.8em; color: #c0392b; background: #fdedec; padding: 2px 8px; border-radius: 12px; font-weight: bold;">{% trans "維持預扣" %} -3 {% trans "分" %}</span>
+                                    {% else %}
+                                        <span style="font-size: 0.8em; color: #27ae60; background: #eafaf1; padding: 2px 8px; border-radius: 12px; font-weight: bold;">{% trans "恢復" %} +3 {% trans "分" %} / +5 AP</span>
+                                    {% endif %}
+                                {% elif record.trial.verdict == 'GUILTY' %}
                                     <span style="font-size: 0.8em; color: #c0392b; background: #fdedec; padding: 2px 8px; border-radius: 12px; font-weight: bold;">{% trans "敗訴" %} -10 {% trans "分" %}</span>
                                 {% else %}
                                     <span style="font-size: 0.8em; color: #27ae60; background: #eafaf1; padding: 2px 8px; border-radius: 12px; font-weight: bold;">{% trans "勝訴" %} +10 {% trans "分" %}</span>

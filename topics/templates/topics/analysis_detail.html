@@ -71,6 +71,15 @@
     }
 
     .graph-section h3 { margin-bottom: 0.25rem; }
+    .model-badge {
+        display: inline-block;
+        padding: 0.25rem 0.6rem;
+        border-radius: 999px;
+        background: #f0f2f5;
+        color: #687482;
+        font-size: 0.78rem;
+        overflow-wrap: anywhere;
+    }
     .graph-section .graph-desc {
         color: #666;
         font-size: 0.9em;
@@ -324,7 +333,13 @@
 
     {% if is_owner %}
     <div class="visibility-panel" id="visibility-panel">
-        {% if analysis.is_public %}
+        {% if not analysis.is_analysis_successful %}
+            {% if analysis.is_analysis_failed %}
+                <p class="visibility-hint">{% trans "解剖失敗，無法公開此報告。" %}</p>
+            {% else %}
+                <p class="visibility-hint">{% trans "分析完成前無法公開此報告。" %}</p>
+            {% endif %}
+        {% elif analysis.is_public %}
             <span class="visibility-badge public">{% trans "已公開" %}</span>
             <p class="visibility-hint">{% trans "任何登錄用戶均可瀏覽此報告。公開後不可撤銷。" %}</p>
         {% else %}
@@ -340,9 +355,12 @@
     </div>
     {% endif %}
 
-    {% if analysis.status == 'FAILED' %}
+    {% if analysis.is_analysis_failed %}
         <div class="status-banner status-failed">
             {% trans "本次邏輯解剖未能完成，請返回診斷室重新提交。" %}
+            {% if analysis.dag_json.error %}
+                <p>{% blocktrans with error=analysis.dag_json.error %}失敗原因：{{ error }}{% endblocktrans %}</p>
+            {% endif %}
         </div>
     {% elif analysis.status != 'COMPLETED' %}
         <div class="status-banner status-pending">
@@ -372,44 +390,14 @@
         </div>
     </section>
 
-    <section class="evidence-room" aria-label="{% trans '論證鏈條摘要' %}" style="margin-top: 1.5rem;">
-        <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem;">
-            <h3 style="margin: 0;">🧭 {% trans "論證鏈條摘要" %}</h3>
-            <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-                {% if analysis.topic %}
-                    <a class="button outline" href="{% url 'topic_detail' analysis.topic.id %}" role="button">↗ {% trans "查看關聯議題" %}</a>
-                {% else %}
-                    <a class="button" href="{% url 'create_topic' %}?analysis_id={{ analysis.id }}" role="button">✍️ {% trans "由此建立議題" %}</a>
-                {% endif %}
-            </div>
-        </div>
-
-        {% if reasoning_chains %}
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.9rem;">
-                {% for chain in reasoning_chains %}
-                    <div style="padding: 0.85rem 1rem; border: 1px solid #dfe7ef; border-radius: 10px; background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);">
-                        <div style="font-size: 0.78rem; font-weight: 700; color: #4f6f9d; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.45rem;">
-                            {{ chain.gate }} {% trans "連結" %}
-                        </div>
-                        <div style="font-size: 1rem; line-height: 1.7; color: #1d2a36;">
-                            {% for premise in chain.premises %}
-                                <span style="display: block; margin-bottom: 0.1rem;">• {{ premise }}</span>
-                            {% empty %}
-                                <span style="display: block;">• {% trans "以原文作為關鍵前提" %}</span>
-                            {% endfor %}
-                            <strong style="display: block; margin-top: 0.4rem;">= {{ chain.conclusion }}</strong>
-                        </div>
-                    </div>
-                {% endfor %}
-            </div>
-        {% else %}
-            <p style="margin: 0; color: #666;">{% trans "此報告尚未生成可解讀的論證鏈條，請稍後再查看。" %}</p>
-        {% endif %}
-    </section>
-
-    {% if analysis.dag_json and analysis.status == 'COMPLETED' %}
+    {% if analysis.dag_json and analysis.is_analysis_successful %}
     <section class="graph-section">
-        <h3>🧠 {% trans "邏輯因果 DAG 圖譜" %}</h3>
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;">
+            <h3>🧠 {% trans "邏輯因果 DAG 圖譜" %}</h3>
+            {% if analysis.model_used %}
+                <span class="model-badge">{% blocktrans with model=analysis.model_used %}生成模型：{{ model }}{% endblocktrans %}</span>
+            {% endif %}
+        </div>
         <p class="graph-desc">{% trans "節點顏色由社區現有議題共識自動決定；點擊卡片可查看討論詳情或提出新議題。同一行代表同一層級；前提以單向箭頭指向其支持的結論。" %}</p>
         <div class="logic-flow-viewport">
             <div id="logic-dag-container" class="logic-flow-container" role="region" aria-label="{% trans '邏輯圖譜' %}"></div>
@@ -956,7 +944,10 @@
                 try {
                     const response = await fetch(publishUrl, {
                         method: 'POST',
-                        headers: { 'X-CSRFToken': getCookie('csrftoken') },
+                        headers: {
+                            'X-CSRFToken': getCookie('csrftoken'),
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
                         credentials: 'same-origin',
                     });
                     const data = await response.json().catch(function () { return {}; });

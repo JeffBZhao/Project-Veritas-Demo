@@ -1,0 +1,17 @@
+{% load i18n static %}
+<div class="openrouter-controls"
+     data-callback-url="{% url 'openrouter_callback' %}"
+     data-connect-label="{% trans '連接 OpenRouter（不限次數）' %}"
+     data-disconnect-label="{% trans '斷開 OpenRouter 連線' %}"
+     data-connected-label="{% trans '已連接 OpenRouter（Key 僅保存在此分頁）' %}"
+     data-disconnected-label="{% trans '尚未連接 OpenRouter' %}"
+     data-error-label="{% trans '無法連接 OpenRouter，請稍後再試。' %}">
+    <span data-openrouter-status aria-live="polite"></span>
+    <button type="button" data-openrouter-connect style="width:auto;">
+        {% trans "連接 OpenRouter（不限次數）" %}
+    </button>
+    <button type="button" data-openrouter-disconnect class="secondary outline" style="width:auto;" hidden>
+        {% trans "斷開 OpenRouter 連線" %}
+    </button>
+</div>
+<script src="{% static 'topics/openrouter.js' %}" defer></script>

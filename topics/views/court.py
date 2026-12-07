@@ -12,16 +12,129 @@ import json
 import hashlib
 
 from django.utils.translation import gettext as _
-from topics.models import Topic, VoteRecord, MotionRecord, JuryTrial, JuryVote, Notification, ReputationLog, UserProfile
+from topics.models import (
+    Topic,
+    Relation,
+    SitePhaseConfig,
+    VoteRecord,
+    MotionRecord,
+    JuryTrial,
+    JuryVote,
+    Notification,
+    ReputationLog,
+    UserProfile,
+    is_conflict,
+    is_relation_conflict,
+)
 from topics.models import select_random_jurors, CaseAssignment, CaseAuditLog, get_jury_threshold
 from topics.ai_utils import find_similar_topics
 from .users import get_and_refresh_profile, get_base_context
+
+
+OFF_TOPIC_FREEZE_REASON = '與主題無關連線凍結後待陪審團覆核'
+OFF_TOPIC_SUCCESS_REASON = '成功舉報與主題無關的論點連線'
+OFF_TOPIC_UNSUCCESSFUL_REASON = '惡意提請與主題無關動議，干擾社區秩序'
+
+
+def _phase_blocked_response(request):
+    phase = SitePhaseConfig.current()
+    if phase.phase != 'PIONEER':
+        return None
+    context = get_base_context(request)
+    context.update({
+        'phase_config': phase,
+        'current_topics': Topic.objects.count(),
+        'current_users': UserProfile.objects.count(),
+    })
+    return render(request, 'topics/phase_notice.html', context)
+
+
+def _trial_subject_topic(trial):
+    if trial.topic_id:
+        return trial.topic
+    return trial.target_relation.source
+
+
+def _trial_defendant(trial):
+    if trial.topic_id:
+        return trial.topic.author
+    relation = trial.target_relation
+    return relation.created_by or relation.source.author
+
+
+def _trial_motion_records(trial):
+    if trial.target_relation_id:
+        return MotionRecord.objects.filter(target_relation=trial.target_relation)
+    return MotionRecord.objects.filter(topic=trial.topic)
 
 def settle_trial(trial):
     trial.status = 'CONCLUDED'
     guilty_votes = trial.votes.filter(vote='GUILTY').count()
     innocent_votes = trial.votes.filter(vote='INNOCENT').count()
     topic = trial.topic
+    relation = trial.target_relation
+    if relation:
+        topic = relation.source
+        title_snippet = topic.title[:40] + ("..." if len(topic.title) > 40 else "")
+
+        if guilty_votes > innocent_votes:
+            trial.verdict = 'GUILTY'
+            relation.status = 'SEVERED'
+            relation.save(update_fields=['status'])
+            for motion in _trial_motion_records(trial).select_related('user'):
+                motion.user.reputation += 1.0
+                motion.user.save(update_fields=['reputation'])
+                Notification.objects.create(
+                    user=motion.user,
+                    message=_('🎖️ 【舉報成功】您舉報的論點連線「%(title)s」已確認與主題無關。信譽分 +1.0。') % {
+                        'title': title_snippet,
+                    },
+                )
+                ReputationLog.objects.create(
+                    user=motion.user,
+                    amount=1.0,
+                    reason=OFF_TOPIC_SUCCESS_REASON,
+                    topic_id=relation.target_id,
+                )
+        else:
+            trial.verdict = 'INNOCENT'
+            relation.status = 'ACTIVE'
+            relation.off_topic_motions = 0
+            relation.save(update_fields=['status', 'off_topic_motions'])
+            creator = relation.created_by or relation.source.author
+            creator.reputation += 3.0
+            creator.daily_ap += 5
+            creator.save(update_fields=['reputation', 'daily_ap'])
+            ReputationLog.objects.filter(
+                user=creator,
+                topic_id=relation.target_id,
+                amount=-3.0,
+                reason=OFF_TOPIC_FREEZE_REASON,
+            ).delete()
+            Notification.objects.create(
+                user=creator,
+                message=_('🎉 【判決平反】您的論點連線「%(title)s」確認與主題相關，已恢復並退還 5 AP 與 3 信譽分。') % {
+                    'title': title_snippet,
+                },
+            )
+            for motion in _trial_motion_records(trial).select_related('user'):
+                motion.user.reputation -= 5.0
+                motion.user.save(update_fields=['reputation'])
+                Notification.objects.create(
+                    user=motion.user,
+                    message=_('⚠️ 【惡意舉報】您舉報的論點連線「%(title)s」確認與主題相關。信譽分 -5.0。') % {
+                        'title': title_snippet,
+                    },
+                )
+                ReputationLog.objects.create(
+                    user=motion.user,
+                    amount=-5.0,
+                    reason=OFF_TOPIC_UNSUCCESSFUL_REASON,
+                    topic_id=relation.target_id,
+                )
+        trial.save()
+        return
+
     title_snippet = topic.title[:40] + ("..." if len(topic.title) > 40 else "")
 
     if guilty_votes > innocent_votes:
@@ -74,6 +187,9 @@ def settle_trial(trial):
 
 @login_required
 def submit_motion(request, topic_id, motion_type):
+    blocked = _phase_blocked_response(request)
+    if blocked:
+        return blocked
     if request.method != 'POST': return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
 
     valid_motion_types = {
@@ -153,7 +269,140 @@ def submit_motion(request, topic_id, motion_type):
     return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
 
 @login_required
+@transaction.atomic
+def submit_relation_motion(request, relation_id):
+    blocked = _phase_blocked_response(request)
+    if blocked:
+        return blocked
+    if request.method != 'POST':
+        return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
+
+    relation = get_object_or_404(
+        Relation.objects.select_for_update().select_related('source__author', 'target__author', 'created_by'),
+        pk=relation_id,
+    )
+    profile = get_and_refresh_profile(request.user)
+    profile = UserProfile.objects.select_for_update().get(pk=profile.pk)
+    redirect_url = redirect('topic_detail', topic_id=relation.target_id)
+
+    if relation.relation_type not in {'SUPPORT', 'OPPOSE'}:
+        messages.error(request, _("只有支持或反對論點連線可以提交與主題無關動議。"))
+        return redirect_url
+    if relation.status != 'ACTIVE':
+        messages.error(request, _("此論點連線目前無法提交新動議。"))
+        return redirect_url
+    creator = relation.created_by or relation.source.author
+    if creator.pk == profile.pk:
+        messages.error(request, _("您不能檢舉自己建立的論點連線。"))
+        return redirect_url
+    if profile.verification_status != 'DEMO_VERIFIED':
+        messages.error(request, _("🚫 請先完成 Demo 認證，才能提交司法動議。"))
+        return redirect_url
+    if profile.reputation < 40:
+        messages.error(request, _("🚫 您的信譽分低於 40，已被限制使用「程序性動議」功能。"))
+        return redirect_url
+    if MotionRecord.objects.filter(
+        user=profile,
+        target_relation=relation,
+        motion_type='off_topic',
+    ).exists():
+        messages.warning(request, _("您已經檢舉過此論點連線，請勿重複提交。"))
+        return redirect_url
+    if profile.daily_ap < 2:
+        messages.error(request, _("精力值不足！提起動議需要 2 AP。"))
+        return redirect_url
+
+    MotionRecord.objects.create(
+        user=profile,
+        topic=relation.target,
+        target_relation=relation,
+        motion_type='off_topic',
+        reason=request.POST.get('reason', '').strip()[:500],
+    )
+    profile.daily_ap -= 2
+    profile.save(update_fields=['daily_ap'])
+    relation.off_topic_motions += 1
+    if relation.off_topic_motions >= 5 and relation.status == 'ACTIVE':
+        relation.status = 'FROZEN'
+        creator.reputation -= 3.0
+        creator.save(update_fields=['reputation'])
+        ReputationLog.objects.create(
+            user=creator,
+            amount=-3.0,
+            reason=OFF_TOPIC_FREEZE_REASON,
+            topic_id=relation.target_id,
+        )
+        Notification.objects.create(
+            user=creator,
+            category='SYSTEM',
+            message=_('🛑 您的論點連線「%(title)s」已因多次與主題無關檢舉而凍結，信譽分 -3。') % {
+                'title': relation.source.title[:40],
+            },
+        )
+        messages.warning(request, _("論點連線已達凍結門檻，已凍結並預扣建立者 3 點信譽分。"))
+    relation.save(update_fields=['off_topic_motions', 'status'])
+    if relation.created_by_id is None:
+        relation.created_by = creator
+        relation.save(update_fields=['created_by'])
+    messages.info(request, _("與主題無關動議已提交。"))
+    return redirect_url
+
+
+@login_required
+@transaction.atomic
+def appeal_relation(request, relation_id):
+    blocked = _phase_blocked_response(request)
+    if blocked:
+        return blocked
+    relation = get_object_or_404(
+        Relation.objects.select_for_update().select_related('source__author', 'created_by'),
+        pk=relation_id,
+    )
+    profile = get_and_refresh_profile(request.user)
+    profile = UserProfile.objects.select_for_update().get(pk=profile.pk)
+    redirect_url = redirect('topic_detail', topic_id=relation.target_id)
+
+    if request.method != 'POST':
+        return redirect_url
+    if profile.verification_status != 'DEMO_VERIFIED':
+        messages.error(request, _("🚫 請先完成 Demo 認證，才能使用司法申訴權。"))
+        return redirect_url
+    creator = relation.created_by or relation.source.author
+    if creator.pk != profile.pk:
+        messages.error(request, _("只有論點連線建立者可以提出申訴。"))
+        return redirect_url
+    if relation.status != 'FROZEN':
+        messages.error(request, _("此論點連線目前未被凍結，無需申訴。"))
+        return redirect_url
+
+    existing_trial = JuryTrial.objects.filter(
+        target_relation=relation,
+        status__in=('RECRUITING', 'DELIBERATING'),
+    ).first()
+    if not existing_trial and profile.daily_ap < 5:
+        messages.error(request, _("AP 不足！提交申訴需要 5 AP。"))
+        return redirect_url
+    trial = existing_trial or JuryTrial.objects.create(
+        target_relation=relation,
+        status='RECRUITING',
+    )
+    created = existing_trial is None
+    if created:
+        profile.daily_ap -= 5
+        profile.save(update_fields=['daily_ap'])
+    statement = request.POST.get('defendant_statement', '').strip()
+    if statement:
+        trial.defendant_statement = statement[:5000]
+        trial.save(update_fields=['defendant_statement'])
+    messages.success(request, _("⚖️ 論點連線申訴已提交，案件已進入眾議庭排隊。"))
+    return redirect_url
+
+
+@login_required
 def appeal_topic(request, topic_id):
+    blocked = _phase_blocked_response(request)
+    if blocked:
+        return blocked
     if request.method != 'POST': return redirect('topic_detail', topic_id=topic_id)
     topic = get_object_or_404(Topic, pk=topic_id)
     profile = get_and_refresh_profile(request.user)
@@ -190,6 +439,9 @@ def appeal_topic(request, topic_id):
 
 @login_required
 def court_index(request):
+    blocked = _phase_blocked_response(request)
+    if blocked:
+        return blocked
     profile = get_and_refresh_profile(request.user)
     context = get_base_context(request)
     current_lang = request.LANGUAGE_CODE
@@ -199,7 +451,9 @@ def court_index(request):
     
     concluded_trials = JuryTrial.objects.filter(
         status='CONCLUDED', 
-        topic__language=current_lang
+    ).filter(
+        Q(topic__language=current_lang) |
+        Q(target_relation__target__language=current_lang)
     ).annotate(
         # ✅ 計算該判例的總表態數(熱度)
         review_heat=Count('public_reviews')
@@ -209,6 +463,10 @@ def court_index(request):
         concluded_trials = concluded_trials.filter(
             Q(topic__title__icontains=query) |
             Q(topic__author__display_id__icontains=query) |
+            Q(target_relation__source__title__icontains=query) |
+            Q(target_relation__target__title__icontains=query) |
+            Q(target_relation__created_by__display_id__icontains=query) |
+            Q(target_relation__source__author__display_id__icontains=query) |
             Q(defendant_statement__icontains=query)
         ).distinct()
         
@@ -228,13 +486,15 @@ def court_index(request):
         'inflammatory': _('🔥 情緒引戰'),
         'duplicate': _('♻️ 重複議題'),
         'false_evidence': _('🤥 虛假證據'),
+        'off_topic': _('🔗 與主題無關'),
     }
 
     history = []
     for trial in trials_page:
-        topic = trial.topic
-        
-        all_motions = list(MotionRecord.objects.filter(topic=topic).select_related('user'))
+        topic = _trial_subject_topic(trial)
+        trial.display_topic = topic
+        trial.relation_parent = trial.target_relation.target if trial.target_relation_id else None
+        all_motions = list(_trial_motion_records(trial).select_related('user'))
         for m in all_motions:
             m.display_label = MOTION_LABELS.get(m.motion_type, m.motion_type)
             
@@ -253,7 +513,8 @@ def court_index(request):
 
         # 🔥 新增：判斷當前用戶是否為「利益相關者」（被告、原告、陪審員）
         user_is_involved = (
-            profile == topic.author or
+            profile == _trial_defendant(trial) or
+            bool(trial.target_relation_id and profile == trial.target_relation.target.author) or
             any(m.user == profile for m in all_motions) or
             any(v.juror == profile for v in guilty_votes) or
             any(v.juror == profile for v in innocent_votes)
@@ -262,7 +523,7 @@ def court_index(request):
         history.append({
             'trial': trial, 
             'topic': topic,
-            'defendant': topic.author,
+            'defendant': _trial_defendant(trial),
             'motions_with_reason': motions_with_reason,
             'motions_without_reason': motions_without_reason,
             'guilty_votes': guilty_votes,
@@ -295,6 +556,9 @@ def court_index(request):
 # ✅ 新增：處理公眾對判例的點讚/點踩
 @login_required
 def review_trial(request, trial_id, review_type):
+    blocked = _phase_blocked_response(request)
+    if blocked:
+        return blocked
     if request.method != 'POST': 
         return redirect('courtroom')
         
@@ -311,8 +575,9 @@ def review_trial(request, trial_id, review_type):
 
     # 🔥 新增：後端硬防護，嚴禁利益相關者投票
     is_involved = (
-        profile == trial.topic.author or
-        trial.topic.motionrecord_set.filter(user=profile).exists() or
+        profile == _trial_defendant(trial) or
+        bool(trial.target_relation_id and profile == trial.target_relation.target.author) or
+        _trial_motion_records(trial).filter(user=profile).exists() or
         trial.votes.filter(juror=profile).exists()
     )
     if is_involved:
@@ -333,6 +598,9 @@ def review_trial(request, trial_id, review_type):
 
 @login_required
 def court_assign(request):
+    blocked = _phase_blocked_response(request)
+    if blocked:
+        return blocked
     profile = get_and_refresh_profile(request.user)
     context = get_base_context(request)
     current_lang = request.LANGUAGE_CODE
@@ -355,8 +623,25 @@ def court_assign(request):
         context['reason'] = _('您今日的陪審履職次數已達上限 (3次)。請明天再來。')
         return render(request, 'topics/court_denied.html', context)
 
-    candidates = list(JuryTrial.objects.filter(status='RECRUITING', topic__language=current_lang))
-    valid_trials = [t for t in candidates if t.topic.author != profile and not JuryVote.objects.filter(trial=t, juror=profile).exists()]
+    candidates = list(
+        JuryTrial.objects.filter(status='RECRUITING')
+        .filter(
+            Q(topic__language=current_lang) |
+            Q(target_relation__target__language=current_lang)
+        )
+        .select_related('topic', 'target_relation__source', 'target_relation__target', 'target_relation__created_by')
+    )
+    valid_trials = []
+    for candidate in candidates:
+        if JuryVote.objects.filter(trial=candidate, juror=profile).exists():
+            continue
+        if candidate.target_relation_id:
+            jury_topic = candidate.target_relation.target
+            if is_relation_conflict(profile, candidate.target_relation) or is_conflict(profile, jury_topic):
+                continue
+        elif not candidate.topic_id or is_conflict(profile, candidate.topic):
+            continue
+        valid_trials.append(candidate)
 
     if not valid_trials:
         return render(request, 'topics/court_empty.html', context)
@@ -369,7 +654,11 @@ def court_assign(request):
         assignment = CaseAssignment.objects.filter(trial=t).order_by('-created_at').first()
         if not assignment:
             # create assignment using secure backend selection
-            assignment, selected_ids = select_random_jurors(t.topic)
+            jury_topic = t.topic or t.target_relation.target
+            assignment, selected_ids = select_random_jurors(
+                jury_topic,
+                target_relation=t.target_relation,
+            )
         else:
             selected_ids = assignment.selected_ids()
 
@@ -383,9 +672,16 @@ def court_assign(request):
         context['reason'] = _('目前尚未抽中您出庭，請稍後再試或等待更多案件。')
         return render(request, 'topics/court_empty.html', context)
 
-    motions = MotionRecord.objects.filter(topic=selected_trial.topic).select_related('user')
+    subject_topic = _trial_subject_topic(selected_trial)
+    motions = _trial_motion_records(selected_trial).select_related('user')
     context['trial'] = selected_trial
     context['motions'] = motions
+    context['trial_subject_topic'] = subject_topic
+    context['trial_parent_topic'] = (
+        selected_trial.target_relation.target if selected_trial.target_relation_id else None
+    )
+    context['is_relation_trial'] = bool(selected_trial.target_relation_id)
+    context['trial_defendant'] = _trial_defendant(selected_trial)
     context['assignment'] = selected_assignment
     # compute anonymized label for current user
     try:
@@ -399,11 +695,11 @@ def court_assign(request):
         context['anon_label'] = None
     
     court_similar_topics = []
-    if selected_trial.topic.embedding_json:
+    if subject_topic.embedding_json:
         try:
-            emb = json.loads(selected_trial.topic.embedding_json)
+            emb = json.loads(subject_topic.embedding_json)
             sims = find_similar_topics(emb, threshold=0.80, language=current_lang)
-            court_similar_topics = [s for s in sims if s['topic'].id != selected_trial.topic.id]
+            court_similar_topics = [s for s in sims if s['topic'].id != subject_topic.id]
         except: pass
             
     context['court_similar_topics'] = court_similar_topics
@@ -412,6 +708,9 @@ def court_assign(request):
 @login_required
 @transaction.atomic
 def jury_vote(request, trial_id):
+    blocked = _phase_blocked_response(request)
+    if blocked:
+        return blocked
     if request.method != 'POST': return redirect('courtroom')
     trial = get_object_or_404(
         JuryTrial.objects.select_for_update(),
@@ -450,6 +749,16 @@ def jury_vote(request, trial_id):
 
     if JuryVote.objects.filter(trial=trial, juror=profile).exists():
         messages.error(request, _("您已經對此案投過票了。"))
+        return redirect('courtroom')
+    if trial.target_relation_id:
+        if (
+            is_relation_conflict(profile, trial.target_relation) or
+            is_conflict(profile, trial.target_relation.target)
+        ):
+            messages.error(request, _("您與此案存在利益關係，無法擔任陪審員。"))
+            return redirect('courtroom')
+    elif trial.topic_id and is_conflict(profile, trial.topic):
+        messages.error(request, _("您與此案存在利益關係，無法擔任陪審員。"))
         return redirect('courtroom')
         
     vote_val = request.POST.get('vote')

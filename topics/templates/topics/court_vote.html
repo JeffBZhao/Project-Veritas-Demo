@@ -20,13 +20,19 @@
         
         <div style="padding: 20px 30px;">
             <h3 style="margin-top: 0; color: #333;">{% trans "案情陳述" %}</h3>
-            <p style="color: #666; font-size: 0.95em;">{% trans "此議題被社區用戶標記為存在程序性違規，現已被系統強制凍結。請審閱下方內容，秉持客觀、理性的原則，判斷標記是否屬實。" %}</p>
+            <p style="color: #666; font-size: 0.95em;">
+                {% if is_relation_trial %}
+                    {% trans "此論點連線被社區用戶檢舉為與主題無關。請判斷這條連線是否應與主題切斷；論點本身仍保留為獨立議題。" %}
+                {% else %}
+                    {% trans "此議題被社區用戶標記為存在程序性違規，現已被系統強制凍結。請審閱下方內容，秉持客觀、理性的原則，判斷標記是否屬實。" %}
+                {% endif %}
+            </p>
             
             <!-- 案發言論主體 -->
             <div style="padding: 25px; border: 1px solid #e0e0e0; border-radius: 8px; margin: 20px 0; background-color: #fcfcfc; text-align: center; position: relative;">
-                {% if trial.topic.ai_warning %}
+                {% if trial_subject_topic.ai_warning %}
                     <span style="position: absolute; top: 10px; right: 10px; font-size: 0.7em; background-color: #fff3cd; color: #856404; padding: 4px 8px; border-radius: 4px; border: 1px solid #ffeeba;">
-                        🤖 {% trans "AI 存疑:" %} {{ trial.topic.ai_warning }}
+                        🤖 {% trans "AI 存疑:" %} {{ trial_subject_topic.ai_warning }}
                     </span>
                 {% endif %}
                 
@@ -34,18 +40,21 @@
                 <div style="margin-bottom: 10px;">
                     <span style="font-size: 0.8em; padding: 3px 8px; border-radius: 15px; border: 1px solid #ccc; background: #eee;">
                         {% trans "被告自稱證據評級:" %} 
-                        {% if trial.topic.evidence_level == 3 %}🥇 Level 3 ({% trans "強" %})
-                        {% elif trial.topic.evidence_level == 2 %}🥈 Level 2 ({% trans "中" %})
-                        {% elif trial.topic.evidence_level == 1 %}🥉 Level 1 ({% trans "弱" %})
+                        {% if trial_subject_topic.evidence_level == 3 %}🥇 Level 3 ({% trans "強" %})
+                        {% elif trial_subject_topic.evidence_level == 2 %}🥈 Level 2 ({% trans "中" %})
+                        {% elif trial_subject_topic.evidence_level == 1 %}🥉 Level 1 ({% trans "弱" %})
                         {% else %}🚫 {% trans "無外部證據" %}{% endif %}
                     </span>
                 </div>
                 
-                <h4 style="margin: 0; color: #222; line-height: 1.5;">"{{ trial.topic.title }}"</h4>
+                <h4 style="margin: 0; color: #222; line-height: 1.5;">"{{ trial_subject_topic.title }}"</h4>
+                {% if is_relation_trial %}
+                    <p style="margin: 12px 0 0; color: #666;">{% trans "連線所指向的主題：" %} "{{ trial_parent_topic.title }}"</p>
+                {% endif %}
                 
-                {% if trial.topic.source_url %}
+                {% if trial_subject_topic.source_url %}
                     <div style="margin-top: 15px;">
-                        <a href="{{ trial.topic.source_url }}" target="_blank" style="font-size: 0.85em; padding: 4px 10px; background: #ebf5fb; color: #2980b9; border-radius: 4px; text-decoration: none;">🔗 {% trans "點擊查驗其提供的證據來源" %}</a>
+                        <a href="{{ trial_subject_topic.source_url }}" target="_blank" style="font-size: 0.85em; padding: 4px 10px; background: #ebf5fb; color: #2980b9; border-radius: 4px; text-decoration: none;">🔗 {% trans "點擊查驗其提供的證據來源" %}</a>
                     </div>
                 {% endif %}
                 
@@ -69,12 +78,16 @@
                     
                     <!-- 統計數據 -->
                     <ul style="margin-top: 10px; margin-bottom: 15px; color: #555;">
-                        {% if trial.topic.motion_fallacy > 0 %}<li><strong>{% trans "邏輯謬誤:" %}</strong> {{ trial.topic.motion_fallacy }} {% trans "次檢舉" %}</li>{% endif %}
-                        {% if trial.topic.motion_ambiguous > 0 %}<li><strong>{% trans "定義不清:" %}</strong> {{ trial.topic.motion_ambiguous }} {% trans "次檢舉" %}</li>{% endif %}
-                        {% if trial.topic.motion_inflammatory > 0 %}<li><strong>{% trans "情緒引戰:" %}</strong> {{ trial.topic.motion_inflammatory }} {% trans "次檢舉" %}</li>{% endif %}
-                        {% if trial.topic.motion_duplicate > 0 %}<li><strong>{% trans "重複議題:" %}</strong> {{ trial.topic.motion_duplicate }} {% trans "次檢舉" %}</li>{% endif %}
-                        {% if trial.topic.motion_false_evidence > 0 %}
-                            <li style="color: #8e44ad;"><strong>🤥 {% trans "虛假證據評級:" %}</strong> {{ trial.topic.motion_false_evidence }} {% trans "次檢舉" %}<br><small>{% trans "(指控其提供的鏈接根本達不到其自稱的證據級別)" %}</small></li>
+                        {% if is_relation_trial %}
+                            <li><strong>{% trans "與主題無關" %}:</strong> {{ trial.target_relation.off_topic_motions }} {% trans "次檢舉" %}</li>
+                        {% else %}
+                            {% if trial_subject_topic.motion_fallacy > 0 %}<li><strong>{% trans "邏輯謬誤:" %}</strong> {{ trial_subject_topic.motion_fallacy }} {% trans "次檢舉" %}</li>{% endif %}
+                            {% if trial_subject_topic.motion_ambiguous > 0 %}<li><strong>{% trans "定義不清:" %}</strong> {{ trial_subject_topic.motion_ambiguous }} {% trans "次檢舉" %}</li>{% endif %}
+                            {% if trial_subject_topic.motion_inflammatory > 0 %}<li><strong>{% trans "情緒引戰:" %}</strong> {{ trial_subject_topic.motion_inflammatory }} {% trans "次檢舉" %}</li>{% endif %}
+                            {% if trial_subject_topic.motion_duplicate > 0 %}<li><strong>{% trans "重複議題:" %}</strong> {{ trial_subject_topic.motion_duplicate }} {% trans "次檢舉" %}</li>{% endif %}
+                            {% if trial_subject_topic.motion_false_evidence > 0 %}
+                                <li style="color: #8e44ad;"><strong>🤥 {% trans "虛假證據評級:" %}</strong> {{ trial_subject_topic.motion_false_evidence }} {% trans "次檢舉" %}<br><small>{% trans "(指控其提供的鏈接根本達不到其自稱的證據級別)" %}</small></li>
+                            {% endif %}
                         {% endif %}
                     </ul>
 
@@ -92,6 +105,7 @@
                                                 {% elif m.motion_type == 'inflammatory' %}🔥 {% trans "情緒引戰" %}
                                                 {% elif m.motion_type == 'duplicate' %}♻️ {% trans "重複議題" %}
                                                 {% elif m.motion_type == 'false_evidence' %}🤥 {% trans "虛假證據" %}
+                                                {% elif m.motion_type == 'off_topic' %}🔗 {% trans "與主題無關" %}
                                                 {% else %}{{ m.motion_type }}{% endif %}
                                             </span>
                                             {{ m.reason }}

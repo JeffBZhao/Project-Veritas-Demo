@@ -26,28 +26,45 @@
                             {% elif rel.source.evidence_level == 2 %} <span class="evidence-badge ev-badge-2">🥈 {% trans "中等證據" %}</span>
                             {% elif rel.source.evidence_level == 0 %} <span class="evidence-badge ev-badge-0">🚫 {% trans "無證據" %}</span> {% endif %}
                             
-                            {% if rel.source.status == 'FROZEN' %} <span class="frozen-warning">🛑 {% trans "已凍結" %}</span>
-                            {% elif rel.source.status == 'DISPROVEN' %} <span class="frozen-warning" style="color: #7f8c8d;">❌ {% trans "違規" %}</span>
-                            {% elif rel.source.status == 'ACTIVE' %}
-                                <div style="display: flex; align-items: center; margin-top: 6px;">
-                                    <div class="mini-stats-container">
-                                        {% widthratio rel.source.total_support_score rel.source.total_support_score|add:rel.source.total_oppose_score|default:1 100 as sub_pct %}
-                                        <div class="stats-bar-support" style="width: {{ sub_pct }}%;"></div>
-                                        <div class="stats-bar-oppose" style="flex-grow: 1;"></div>
-                                    </div>
-                                    <span class="mini-label">{{ rel.source.total_support_score }} vs {{ rel.source.total_oppose_score }}</span>
+                            {% if rel.source.status == 'ACTIVE' or rel.source.status == 'FROZEN' or rel.source.status == 'DISPROVEN' %}
+                                <div style="margin-top: 6px; max-width: 260px;">
+                                    {% if rel.source.status == 'ACTIVE' %}
+                                        <span style="font-size:0.72em;font-weight:bold;color:#2980b9;">{% trans "討論中" %} / Under Discussion</span>
+                                    {% elif rel.source.status == 'FROZEN' %}
+                                        <span style="font-size:0.72em;font-weight:bold;color:#7f8c8d;">{% trans "已凍結" %} / Frozen</span>
+                                    {% else %}
+                                        <span style="font-size:0.72em;font-weight:bold;color:#7f8c8d;">{% trans "已證偽" %} / Disproven</span>
+                                    {% endif %}
+                                    <a href="{% url 'topic_detail' rel.source.id %}" style="display:block;text-decoration:none;margin-top:3px;" title="{% trans '查看子話題討論' %}">
+                                        {% if rel.source.total_support_score or rel.source.total_oppose_score %}
+                                            {% widthratio rel.source.total_support_score rel.source.total_support_score|add:rel.source.total_oppose_score 100 as sub_support_pct %}
+                                            <div style="display:flex;height:8px;border-radius:4px;overflow:hidden;background:#bdc3c7;">
+                                                <span style="width:{{ sub_support_pct }}%;background:#2ecc71;"></span>
+                                                <span style="flex:1;background:#e74c3c;"></span>
+                                            </div>
+                                        {% else %}
+                                            <div style="height:8px;border-radius:4px;background:#bdc3c7;"></div>
+                                        {% endif %}
+                                    </a>
+                                    <span class="mini-label">{{ rel.source.total_support_score|default:0 }} vs {{ rel.source.total_oppose_score|default:0 }}</span>
+                                    <a href="{% url 'topic_detail' rel.source.id %}" style="display:block;font-size:0.75em;margin-top:3px;">{% trans "查看子話題討論" %} →</a>
                                 </div>
                             {% endif %}
                         </div>
                         <div style="text-align: center; min-width: 60px;">
                             {% if rel.source.status == 'ACTIVE' or rel.source.status == 'ARGUMENT' %}
-                                <a href="{% url 'topic_vote' rel.source.id 'up' %}" role="button" class="outline vote-btn" style="padding: 2px 8px; font-size: 0.8em; border-color: #2ecc71; color: #2ecc71;">▲ {{ rel.source.upvotes }}</a>
+                                <button type="button"
+                                    class="outline vote-btn"
+                                    data-vote-url="{% url 'topic_vote' rel.source.id 'up' %}"
+                                    {% if rel.source.id in voted_topic_ids %}disabled style="padding:2px 8px;font-size:0.8em;border-color:#adb5bd;color:#6c757d;background:#e9ecef;cursor:not-allowed;"{% else %}style="padding:2px 8px;font-size:0.8em;border-color:#2ecc71;color:#2ecc71;"{% endif %}>
+                                    {% if rel.source.id in voted_topic_ids %}✓ {% trans "已點讚" %}{% else %}▲ {{ rel.source.upvotes }}{% endif %}
+                                </button>
                             {% endif %}
                         </div>
                     </div>
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px;">
                         <div>
-                            <small style="color: #888;">{% trans "作者：" %}<a href="{% url 'public_profile' rel.source.author.id %}" style="color: inherit;">{{ rel.source.author.display_id }}</a>{% if rel.source.author.verification_status == 'UNVERIFIED' %}<span style="color: #b91c1c; font-weight: bold; margin-left: 6px;">⚠️ {% trans "未認證用戶" %}</span>{% elif rel.source.author.verification_status == 'DEMO_VERIFIED' %}<span style="color: #229954; font-weight: bold; margin-left: 6px;">✅ {% trans "已完成 Demo 認證" %}</span>{% endif %} • <time class="local-time" datetime="{{ rel.source.created_at|date:'c' }}">{{ rel.source.created_at|date:"Y-m-d H:i" }} (UTC)</time></small>
+                            <small style="color: #888;">{% trans "作者：" %}<a href="{% url 'public_profile' rel.source.author.id %}" style="color: inherit;">{{ rel.source.author.display_id }}</a>{% if rel.source.author.is_pioneer %}<span style="color:#805b00;font-weight:bold;margin-left:6px;">🏅 {% trans "拓荒者" %}</span>{% endif %}{% if rel.source.author.verification_status == 'UNVERIFIED' %}<span style="color: #b91c1c; font-weight: bold; margin-left: 6px;">⚠️ {% trans "未認證用戶" %}</span>{% elif rel.source.author.verification_status == 'DEMO_VERIFIED' %}<span style="color: #229954; font-weight: bold; margin-left: 6px;">✅ {% trans "已完成 Demo 認證" %}</span>{% endif %} • <time class="local-time" datetime="{{ rel.source.created_at|date:'c' }}">{{ rel.source.created_at|date:"Y-m-d H:i" }} (UTC)</time></small>
                             {% if rel.source.source_url %} <a href="{{ rel.source.source_url }}" target="_blank" class="source-link">🔗 {% trans "來源" %}</a> {% endif %}
                         </div>
                         {% if rel.source.status == 'ACTIVE' or rel.source.status == 'ARGUMENT' %}
@@ -67,6 +84,26 @@
                                     <a href="#" onclick="generateArgShareCard(this, '{{ rel.source.id }}', '{{ rel.source.title|escapejs }}', {{ rel.source.upvotes }}, 'SUPPORT', {{ forloop.counter }}); return false;" style="color: #10b981; border-top: 1px solid #eee; margin-top: 4px; padding-top: 8px;">📸 {% trans "分享此論據" %}</a>
                                 </div>
                             </details>
+                        {% endif %}
+                    </div>
+                    <div style="margin-top:8px;">
+                        {% if rel.status == 'FROZEN' %}
+                            <span class="frozen-warning">{% trans "論點連線審查中" %}</span>
+                            {% if request.user.is_authenticated and profile.id == rel.created_by_id or request.user.is_authenticated and not rel.created_by_id and profile.id == rel.source.author_id %}
+                                <form method="post" action="{% url 'appeal_relation' rel.id %}">
+                                    {% csrf_token %}
+                                    <textarea name="defendant_statement" maxlength="5000" placeholder="{% trans '說明此論點如何與主題相關' %}"></textarea>
+                                    <button type="submit" class="outline" style="width:auto;">{% trans "申訴此連線（5 AP）" %}</button>
+                                </form>
+                            {% endif %}
+                        {% elif rel.status == 'ACTIVE' and request.user.is_authenticated and profile.id != rel.source.author_id and profile.id != rel.created_by_id %}
+                            <form method="post" action="{% url 'relation_motion' rel.id %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="reason" value="">
+                                <button type="submit" class="outline" style="width:auto;font-size:0.8em;padding:3px 8px;">
+                                    {% trans "檢舉：與主題無關 / Report: Off-Topic" %} ({{ rel.off_topic_motions }}/5)
+                                </button>
+                            </form>
                         {% endif %}
                     </div>
 
@@ -103,28 +140,45 @@
                             {% elif rel.source.evidence_level == 2 %} <span class="evidence-badge ev-badge-2">🥈 {% trans "中等證據" %}</span> 
                             {% elif rel.source.evidence_level == 0 %} <span class="evidence-badge ev-badge-0">🚫 {% trans "無證據" %}</span> {% endif %}
                             
-                            {% if rel.source.status == 'FROZEN' %} <span class="frozen-warning">🛑 {% trans "已凍結" %}</span>
-                            {% elif rel.source.status == 'DISPROVEN' %} <span class="frozen-warning" style="color: #7f8c8d;">❌ {% trans "違規" %}</span>
-                            {% elif rel.source.status == 'ACTIVE' %}
-                                <div style="display: flex; align-items: center; margin-top: 6px;">
-                                    <div class="mini-stats-container">
-                                        {% widthratio rel.source.total_support_score rel.source.total_support_score|add:rel.source.total_oppose_score|default:1 100 as sub_pct %}
-                                        <div class="stats-bar-support" style="width: {{ sub_pct }}%;"></div>
-                                        <div class="stats-bar-oppose" style="flex-grow: 1;"></div>
-                                    </div>
-                                    <span class="mini-label">{{ rel.source.total_support_score }} vs {{ rel.source.total_oppose_score }}</span>
+                            {% if rel.source.status == 'ACTIVE' or rel.source.status == 'FROZEN' or rel.source.status == 'DISPROVEN' %}
+                                <div style="margin-top: 6px; max-width: 260px;">
+                                    {% if rel.source.status == 'ACTIVE' %}
+                                        <span style="font-size:0.72em;font-weight:bold;color:#2980b9;">{% trans "討論中" %} / Under Discussion</span>
+                                    {% elif rel.source.status == 'FROZEN' %}
+                                        <span style="font-size:0.72em;font-weight:bold;color:#7f8c8d;">{% trans "已凍結" %} / Frozen</span>
+                                    {% else %}
+                                        <span style="font-size:0.72em;font-weight:bold;color:#7f8c8d;">{% trans "已證偽" %} / Disproven</span>
+                                    {% endif %}
+                                    <a href="{% url 'topic_detail' rel.source.id %}" style="display:block;text-decoration:none;margin-top:3px;" title="{% trans '查看子話題討論' %}">
+                                        {% if rel.source.total_support_score or rel.source.total_oppose_score %}
+                                            {% widthratio rel.source.total_support_score rel.source.total_support_score|add:rel.source.total_oppose_score 100 as sub_support_pct %}
+                                            <div style="display:flex;height:8px;border-radius:4px;overflow:hidden;background:#bdc3c7;">
+                                                <span style="width:{{ sub_support_pct }}%;background:#2ecc71;"></span>
+                                                <span style="flex:1;background:#e74c3c;"></span>
+                                            </div>
+                                        {% else %}
+                                            <div style="height:8px;border-radius:4px;background:#bdc3c7;"></div>
+                                        {% endif %}
+                                    </a>
+                                    <span class="mini-label">{{ rel.source.total_support_score|default:0 }} vs {{ rel.source.total_oppose_score|default:0 }}</span>
+                                    <a href="{% url 'topic_detail' rel.source.id %}" style="display:block;font-size:0.75em;margin-top:3px;">{% trans "查看子話題討論" %} →</a>
                                 </div>
                             {% endif %}
                         </div>
                         <div style="text-align: center; min-width: 60px;">
                             {% if rel.source.status == 'ACTIVE' or rel.source.status == 'ARGUMENT' %}
-                                <a href="{% url 'topic_vote' rel.source.id 'up' %}" role="button" class="outline vote-btn" style="padding: 2px 8px; font-size: 0.8em; border-color: #e74c3c; color: #e74c3c;">▲ {{ rel.source.upvotes }}</a>
+                                <button type="button"
+                                    class="outline vote-btn"
+                                    data-vote-url="{% url 'topic_vote' rel.source.id 'up' %}"
+                                    {% if rel.source.id in voted_topic_ids %}disabled style="padding:2px 8px;font-size:0.8em;border-color:#adb5bd;color:#6c757d;background:#e9ecef;cursor:not-allowed;"{% else %}style="padding:2px 8px;font-size:0.8em;border-color:#e74c3c;color:#e74c3c;"{% endif %}>
+                                    {% if rel.source.id in voted_topic_ids %}✓ {% trans "已點讚" %}{% else %}▲ {{ rel.source.upvotes }}{% endif %}
+                                </button>
                             {% endif %}
                         </div>
                     </div>
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px;">
                         <div>
-                            <small style="color: #888;">{% trans "作者：" %}<a href="{% url 'public_profile' rel.source.author.id %}" style="color: inherit;">{{ rel.source.author.display_id }}</a>{% if rel.source.author.verification_status == 'UNVERIFIED' %}<span style="color: #b91c1c; font-weight: bold; margin-left: 6px;">⚠️ {% trans "未認證用戶" %}</span>{% elif rel.source.author.verification_status == 'DEMO_VERIFIED' %}<span style="color: #229954; font-weight: bold; margin-left: 6px;">✅ {% trans "已完成 Demo 認證" %}</span>{% endif %} • <time class="local-time" datetime="{{ rel.source.created_at|date:'c' }}">{{ rel.source.created_at|date:"Y-m-d H:i" }} (UTC)</time></small>
+                            <small style="color: #888;">{% trans "作者：" %}<a href="{% url 'public_profile' rel.source.author.id %}" style="color: inherit;">{{ rel.source.author.display_id }}</a>{% if rel.source.author.is_pioneer %}<span style="color:#805b00;font-weight:bold;margin-left:6px;">🏅 {% trans "拓荒者" %}</span>{% endif %}{% if rel.source.author.verification_status == 'UNVERIFIED' %}<span style="color: #b91c1c; font-weight: bold; margin-left: 6px;">⚠️ {% trans "未認證用戶" %}</span>{% elif rel.source.author.verification_status == 'DEMO_VERIFIED' %}<span style="color: #229954; font-weight: bold; margin-left: 6px;">✅ {% trans "已完成 Demo 認證" %}</span>{% endif %} • <time class="local-time" datetime="{{ rel.source.created_at|date:'c' }}">{{ rel.source.created_at|date:"Y-m-d H:i" }} (UTC)</time></small>
                             {% if rel.source.source_url %} <a href="{{ rel.source.source_url }}" target="_blank" class="source-link">🔗 {% trans "來源" %}</a> {% endif %}
                         </div>
                         {% if rel.source.status == 'ACTIVE' or rel.source.status == 'ARGUMENT' %}
@@ -144,6 +198,26 @@
                                     <a href="#" onclick="generateArgShareCard(this, '{{ rel.source.id }}', '{{ rel.source.title|escapejs }}', {{ rel.source.upvotes }}, 'OPPOSE', {{ forloop.counter }}); return false;" style="color: #ef4444; border-top: 1px solid #eee; margin-top: 4px; padding-top: 8px;">📸 {% trans "分享此論據" %}</a>
                                 </div>
                             </details>
+                        {% endif %}
+                    </div>
+                    <div style="margin-top:8px;">
+                        {% if rel.status == 'FROZEN' %}
+                            <span class="frozen-warning">{% trans "論點連線審查中" %}</span>
+                            {% if request.user.is_authenticated and profile.id == rel.created_by_id or request.user.is_authenticated and not rel.created_by_id and profile.id == rel.source.author_id %}
+                                <form method="post" action="{% url 'appeal_relation' rel.id %}">
+                                    {% csrf_token %}
+                                    <textarea name="defendant_statement" maxlength="5000" placeholder="{% trans '說明此論點如何與主題相關' %}"></textarea>
+                                    <button type="submit" class="outline" style="width:auto;">{% trans "申訴此連線（5 AP）" %}</button>
+                                </form>
+                            {% endif %}
+                        {% elif rel.status == 'ACTIVE' and request.user.is_authenticated and profile.id != rel.source.author_id and profile.id != rel.created_by_id %}
+                            <form method="post" action="{% url 'relation_motion' rel.id %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="reason" value="">
+                                <button type="submit" class="outline" style="width:auto;font-size:0.8em;padding:3px 8px;">
+                                    {% trans "檢舉：與主題無關 / Report: Off-Topic" %} ({{ rel.off_topic_motions }}/5)
+                                </button>
+                            </form>
                         {% endif %}
                     </div>
 

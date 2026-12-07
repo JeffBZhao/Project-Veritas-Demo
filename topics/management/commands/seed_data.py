@@ -94,7 +94,8 @@ class Command(BaseCommand):
                 Relation.objects.create(
                     source=arg_topic,
                     target=main_topic,
-                    relation_type='SUPPORT' if is_support else 'OPPOSE'
+                    relation_type='SUPPORT' if is_support else 'OPPOSE',
+                    created_by=author,
                 )
 
         # 隨機撒讚 (模擬社區熱度)

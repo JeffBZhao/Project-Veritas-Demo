@@ -21,6 +21,9 @@
     .settings-btn { position: absolute; right: 20px; top: 20px; font-size: 0.85em; padding: 6px 15px; background: white; border: 1px solid #ccc; border-radius: 20px; color: #555; text-decoration: none; transition: all 0.2s; }
     .settings-btn:hover { background: #f0f0f0; color: #333; }
     .name-history { margin-top: 15px; font-size: 0.85em; color: #7f8c8d; background: #fff; padding: 5px 12px; border-radius: 4px; display: inline-block; border: 1px dashed #ccc; }
+    .region-tag { display:inline-block;padding:5px 10px;border-radius:999px;margin:3px;font-size:0.8em;border:1px solid #d1d5db;background:#f3f4f6;color:#4b5563;font-weight:bold; }
+    .region-tag-amber { background:#fffbeb;border-color:#fcd34d;color:#92400e; }
+    .analysis-visibility { display: inline-block; padding: 3px 8px; border-radius: 999px; background: #eef4fb; color: #4f6278; font-size: 0.8em; white-space: nowrap; }
 {% endblock %}
 
 {% block content %}
@@ -28,13 +31,28 @@
         <!-- ✅ 設置按鈕 -->
         <a href="{% url 'profile_settings' %}" class="settings-btn">⚙️ {% trans "設置" %}</a>
         
-        <h1>👋 {% trans "你好，" %}{{ profile.display_id }}</h1>
+        <h1>👋 {% trans "你好，" %}{{ profile.display_id }}
+            {% if profile.is_pioneer %}<span style="font-size:0.45em;padding:4px 8px;border-radius:999px;background:#fff7d6;color:#805b00;border:1px solid #f0c75e;">🏅 {% trans "拓荒者" %}</span>{% endif %}
+        </h1>
         <p>{% trans "歡迎回到理性世界。" %}</p>
         <div style="margin-top: 8px; font-size: 0.85em; color: #555;">
             {% if profile.verification_status == 'DEMO_VERIFIED' %}
                 <span style="display: inline-block; padding: 5px 10px; border-radius: 999px; background: #eafaf1; color: #229954; border: 1px solid #b7ebc4; font-weight: bold;">✅ {% trans "已完成 Demo 認證" %}</span>
             {% else %}
                 <span style="display: inline-block; padding: 5px 10px; border-radius: 999px; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; font-weight: bold;">⚠️ {% trans "未認證用戶" %}</span>
+            {% endif %}
+        </div>
+        <div style="margin-top:10px;">
+            <small style="color:#666;">{% trans "近 180 天發帖歸屬地" %}:</small>
+            {% if recent_post_regions.unknown %}
+                <span class="region-tag">{% trans "未知" %} / Unknown</span>
+            {% else %}
+                {% for code in recent_post_regions.codes %}
+                    <span class="region-tag">{{ code }}</span>
+                {% endfor %}
+                {% if recent_post_regions.multiple %}
+                    <span class="region-tag region-tag-amber">{% trans "多地區" %} / Multiple Regions</span>
+                {% endif %}
             {% endif %}
         </div>
         {% if profile.verification_status != 'DEMO_VERIFIED' %}
@@ -137,6 +155,37 @@
             </article>
         </div>
     </div>
+
+    <section style="margin-top: 2rem;">
+        <h3>🧠 {% trans "我的邏輯解剖記錄" %}</h3>
+        <article>
+            {% for analysis in my_analyses %}
+                <div class="topic-list-item">
+                    <div style="display: flex; justify-content: space-between; gap: 1rem; align-items: center;">
+                        <strong>{{ analysis.original_title }}</strong>
+                        <span class="analysis-visibility">
+                            {% if analysis.is_public %}{% trans "已公開" %}{% else %}{% trans "僅自己可見" %}{% endif %}
+                        </span>
+                    </div>
+                    <div style="margin-top: 5px; font-size: 0.8em; color: #666;">
+                        <time class="local-time" datetime="{{ analysis.created_at|date:'c' }}">{{ analysis.created_at|date:"Y-m-d H:i" }} UTC</time>
+                    </div>
+                    <div style="display: flex; gap: 1rem; align-items: center; margin-top: 8px;">
+                        <a href="{% url 'logic_lab_detail' analysis_id=analysis.id %}">{% trans "查看報告" %}</a>
+                        {% if not analysis.is_public %}
+                            <form method="post" action="{% url 'logic_lab_make_public' analysis_id=analysis.id %}" style="margin: 0;">
+                                {% csrf_token %}
+                                <input type="hidden" name="next" value="{% url 'profile' %}">
+                                <button type="submit" class="outline" style="width: auto; margin: 0;">{% trans "公開此報告" %}</button>
+                            </form>
+                        {% endif %}
+                    </div>
+                </div>
+            {% empty %}
+                <p style="text-align: center; color: #999;">{% trans "您尚無解剖記錄。" %}</p>
+            {% endfor %}
+        </article>
+    </section>
 
     <!-- ================= 彈出框 (Modals) ================= -->
     

@@ -99,6 +99,18 @@
 
         // ✅ 1. 頁面載入時的通用監聽邏輯
         document.addEventListener('DOMContentLoaded', function() {
+            document.querySelectorAll('.vote-btn[data-vote-url]').forEach(function(button) {
+                if (button.disabled) return;
+                button.addEventListener('click', function() {
+                    const apRemaining = {{ daily_ap|default:0 }};
+                    const confirmation = topicI18n.vote_confirm.replace('{ap}', apRemaining);
+                    if (window.confirm(confirmation)) {
+                        button.disabled = true;
+                        button.textContent = '✓ ' + topicI18n.voted;
+                        window.location.href = button.dataset.voteUrl;
+                    }
+                });
+            });
             const stanceSelect = document.querySelector('select[name="stance"]');
             const apDisplay = document.getElementById('ap-cost-display');
             if (stanceSelect && apDisplay) {
@@ -314,4 +326,5 @@
             }
         }
     </script>
+    {% include 'topics/includes/_openrouter_form_support.html' %}
 {% endblock %}

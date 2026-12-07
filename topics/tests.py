@@ -7,9 +7,36 @@ from django.test import TestCase, Client
 from django.contrib.auth.models import User
 from django.conf import settings
 from django.utils import translation
+from django.urls import reverse
+from django.db import IntegrityError, transaction
 
-from topics.models import ArgumentNode, Topic, UserProfile, Relation, VoteRecord, ArticleAnalysis, Tag, WormholeLink
+from topics.models import (
+    ArgumentNode,
+    Topic,
+    UserProfile,
+    Relation,
+    VoteRecord,
+    ArticleAnalysis,
+    Tag,
+    WormholeLink,
+    UserPostRegionLog,
+    TopicDailySnapshot,
+)
 from topics import ai_utils
+
+
+def mark_analysis_successful(analysis):
+    analysis.status = 'COMPLETED'
+    analysis.dag_json = {
+        'status': 'completed',
+        'nodes': [{
+            'id': 'root',
+            'node_text': analysis.original_title or 'Test conclusion.',
+            'parent_id': None,
+        }],
+    }
+    analysis.model_used = 'openai/gpt-4o'
+    analysis.save(update_fields=['status', 'dag_json', 'model_used'])
 
 
 class UnverifiedUserUiTest(TestCase):
@@ -172,6 +199,7 @@ class ArgumentTreeAnalysisTest(TestCase):
             text='這是一篇熱門長文。',
             source_url='https://example.com/1',
         )
+        mark_analysis_successful(first)
         first.is_public = True
         first.view_count = 40
         first.save(update_fields=['is_public', 'view_count'])
@@ -183,6 +211,7 @@ class ArgumentTreeAnalysisTest(TestCase):
             text='這是一篇較冷門長文。',
             source_url='https://example.com/2',
         )
+        mark_analysis_successful(second)
         second.is_public = True
         second.view_count = 10
         second.save(update_fields=['is_public', 'view_count'])
@@ -228,6 +257,7 @@ class ArgumentTreeAnalysisTest(TestCase):
             text='這是一篇公開的長文，供社區閱讀。',
             source_url='https://example.com/public-analysis',
         )
+        mark_analysis_successful(public_analysis)
         public_analysis.is_public = True
         public_analysis.view_count = 7
         public_analysis.save(update_fields=['is_public', 'view_count'])
@@ -415,6 +445,139 @@ class ArgumentTreeAnalysisTest(TestCase):
         node.refresh_from_db()
         self.assertIsNotNone(node.matched_topic_id)
         self.assertEqual(node.matched_topic.title, node.node_text)
+
+
+class PhaseOneUpgradeTests(TestCase):
+    def create_profile(self, username, ap=10, reputation=60):
+        user = User.objects.create_user(username=username, password='demo123')
+        profile = UserProfile.objects.create(
+            user=user,
+            display_id=username,
+            verification_status='DEMO_VERIFIED',
+            reputation=reputation,
+            daily_ap=ap,
+        )
+        return profile
+
+    def test_vote_prevents_duplicate_and_self_vote(self):
+        author = self.create_profile('vote_author')
+        voter = self.create_profile('vote_voter')
+        topic = Topic.objects.create(title='Vote target', author=author, status='ACTIVE', upvotes=1)
+
+        client = Client()
+        client.force_login(voter.user)
+        response = client.get(reverse('topic_vote', args=[topic.id, 'up']))
+        self.assertEqual(response.status_code, 302)
+        topic.refresh_from_db()
+        voter.refresh_from_db()
+        self.assertEqual(topic.upvotes, 2)
+        self.assertEqual(voter.daily_ap, 9)
+        self.assertTrue(VoteRecord.objects.filter(user=voter, topic=topic).exists())
+
+        client.get(reverse('topic_vote', args=[topic.id, 'up']))
+        topic.refresh_from_db()
+        voter.refresh_from_db()
+        self.assertEqual(topic.upvotes, 2)
+        self.assertEqual(voter.daily_ap, 9)
+
+        client.force_login(author.user)
+        self_vote = client.get(reverse('topic_vote', args=[topic.id, 'up']))
+        self.assertEqual(self_vote.status_code, 302)
+        topic.refresh_from_db()
+        author.refresh_from_db()
+        self.assertEqual(topic.upvotes, 2)
+        self.assertEqual(author.daily_ap, 10)
+
+    def test_database_vote_constraint_rejects_duplicate_record(self):
+        author = self.create_profile('constraint_author')
+        voter = self.create_profile('constraint_voter')
+        topic = Topic.objects.create(title='Constraint target', author=author, status='ACTIVE')
+        VoteRecord.objects.create(user=voter, topic=topic)
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                VoteRecord.objects.create(user=voter, topic=topic)
+
+    def test_subtopic_discussion_totals_are_aggregated_in_detail_context(self):
+        author = self.create_profile('discussion_author')
+        parent = Topic.objects.create(title='Parent', author=author, status='ACTIVE')
+        subtopic = Topic.objects.create(title='Subtopic', author=author, status='ACTIVE')
+        support_source = Topic.objects.create(title='Support', author=author, status='ARGUMENT', upvotes=3)
+        oppose_source = Topic.objects.create(title='Oppose', author=author, status='ARGUMENT', upvotes=2)
+        Relation.objects.create(source=support_source, target=subtopic, relation_type='SUPPORT')
+        Relation.objects.create(source=oppose_source, target=subtopic, relation_type='OPPOSE')
+        Relation.objects.create(source=subtopic, target=parent, relation_type='SUPPORT')
+
+        response = Client().get(reverse('topic_detail', args=[parent.id]))
+        rel = next(r for r in response.context['supports'] if r.source_id == subtopic.id)
+        self.assertEqual(rel.source.total_support_score, 3)
+        self.assertEqual(rel.source.total_oppose_score, 2)
+        self.assertContains(response, 'Under Discussion')
+        self.assertContains(response, 'View subtopic discussion')
+
+    def test_region_logs_and_recent_region_profile_states(self):
+        profile = self.create_profile('region_user')
+        client = Client(HTTP_HOST='localhost')
+        client.force_login(profile.user)
+
+        create_response = client.post(reverse('create_topic'), {
+            'title': 'Region test topic',
+            'support_reason': '',
+            'source_url': '',
+            'evidence_level': '0',
+            'force_submit': 'true',
+            'temp_embedding': '',
+            'ai_warning_tag': '',
+            'ai_tags_json': '[]',
+        }, HTTP_CF_IPCOUNTRY='CA')
+        self.assertEqual(create_response.status_code, 302)
+        self.assertTrue(UserPostRegionLog.objects.filter(user=profile, country_code='CA').exists())
+
+        profile_response = client.get(reverse('profile'))
+        self.assertFalse(profile_response.context['recent_post_regions']['unknown'])
+        self.assertEqual(profile_response.context['recent_post_regions']['codes'], ['CA'])
+        self.assertFalse(profile_response.context['recent_post_regions']['multiple'])
+
+        UserPostRegionLog.objects.create(user=profile, country_code='TW')
+        profile_response = client.get(reverse('profile'))
+        self.assertTrue(profile_response.context['recent_post_regions']['multiple'])
+        self.assertEqual(profile_response.context['recent_post_regions']['codes'], ['CA', 'TW'])
+
+        unknown_profile = self.create_profile('unknown_region_user')
+        unknown_response = Client().get(reverse('public_profile', args=[unknown_profile.id]))
+        self.assertTrue(unknown_response.context['recent_post_regions']['unknown'])
+
+    def test_argument_post_records_region_and_daily_snapshot_updates_net(self):
+        author = self.create_profile('snapshot_author')
+        poster = self.create_profile('snapshot_poster', ap=10)
+        parent = Topic.objects.create(title='Snapshot parent', author=author, status='ACTIVE')
+        client = Client(HTTP_HOST='localhost')
+        client.force_login(poster.user)
+
+        response = client.post(reverse('topic_detail', args=[parent.id]), {
+            'stance': 'SUPPORT',
+            'content': 'Snapshot support argument',
+            'source_url': '',
+            'evidence_level': '0',
+            'force_submit': 'true',
+            'temp_embedding': '',
+            'ai_warning_tag': '',
+            'evidence_level': '0',
+            'source_url': '',
+            'ai_tags_json': '[]',
+        }, HTTP_X_TEST_COUNTRY='US')
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(UserPostRegionLog.objects.filter(user=poster, country_code='US').exists())
+
+        argument = Relation.objects.get(target=parent).source
+        argument.upvotes = 4
+        argument.save(update_fields=['upvotes'])
+        opposition = Topic.objects.create(title='Oppose', author=author, status='ARGUMENT', upvotes=1)
+        Relation.objects.create(source=opposition, target=parent, relation_type='OPPOSE')
+        from topics.views.core import record_topic_daily_snapshot
+        snapshot = record_topic_daily_snapshot(parent)
+        self.assertEqual(snapshot.support_votes, 4)
+        self.assertEqual(snapshot.oppose_votes, 1)
+        self.assertEqual(snapshot.net_support, 3)
 
 
 class EnglishUiTranslationTest(TestCase):

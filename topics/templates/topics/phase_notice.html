@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}{% trans "拓荒者階段" %} - Veritas{% endblock %}
+
+{% block content %}
+<article style="max-width:720px;margin:40px auto;text-align:center;">
+    <h2>🏅 {% trans "拓荒者階段" %}</h2>
+    <p>{% trans "社區目前正處於冷啟動拓荒階段，陪審團與司法動議暫不開放。管理員將依里程碑進度手動切換階段。" %}</p>
+    <div style="display:flex;justify-content:center;gap:2rem;flex-wrap:wrap;margin:24px 0;padding:20px;background:#f8fafc;border-radius:10px;">
+        <strong>{% trans "話題數：" %} {{ current_topics }} / {{ phase_config.milestone_topics }}</strong>
+        <strong>{% trans "用戶數：" %} {{ current_users }} / {{ phase_config.milestone_users }}</strong>
+    </div>
+    <p>{% trans "拓荒者徽章是永久身份榮譽，不帶來投票加權或司法特權。" %}</p>
+    <a href="{% url 'index' %}" role="button">{% trans "返回首頁" %}</a>
+</article>
+{% endblock %}

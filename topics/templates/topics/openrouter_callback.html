@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% load i18n static %}
+
+{% block title %}{% trans "OpenRouter 連線" %} - Veritas{% endblock %}
+
+{% block content %}
+<article>
+    <h2>{% trans "OpenRouter 連線" %}</h2>
+    <p data-openrouter-callback-message aria-live="polite">{% trans "正在安全連接 OpenRouter…" %}</p>
+    <div data-openrouter-callback
+         data-success-message="{% trans 'OpenRouter 已連接。使用者 Key 僅保存在目前瀏覽器分頁。' %}"
+         data-return-url="{% url 'logic_lab' %}"
+         data-missing-code-message="{% trans 'OpenRouter 回調缺少 authorization code' %}"
+         data-missing-verifier-message="{% trans 'sessionStorage 中缺少 code_verifier，請在原分頁重新連接' %}"
+         data-exchange-failure-message="{% trans 'OpenRouter Key 交換失敗' %}"
+         data-storage-failure-message="{% trans '無法安全讀取或保存 OpenRouter Key' %}"></div>
+    <a href="{% url 'logic_lab' %}" role="button" class="outline">{% trans "返回邏輯診斷室" %}</a>
+</article>
+<script src="{% static 'topics/openrouter_callback.js' %}" defer></script>
+{% endblock %}
